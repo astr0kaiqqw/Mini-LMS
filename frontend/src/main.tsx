@@ -929,6 +929,12 @@ function YouTubeVideo({
 function LessonView() {
   const { lessonId } = useParams();
   const { data: l, error, reload } = useLoad("/lessons/" + lessonId);
+  // Lesson order of the course (modules, then lessons): used for prev/next.
+  const course = useLoad(l ? `/courses/${l.course_id}` : null);
+  const items: Row[] = course.data?.items ?? [];
+  const index = l ? items.findIndex((x) => x.id === l.id) : -1;
+  const prev = index > 0 ? items[index - 1] : null,
+    next = index >= 0 ? items[index + 1] ?? null : null;
   const [message, setMessage] = useState(""),
     [p, setP] = useState<Row | null>(null),
     [busy, setBusy] = useState(false);
@@ -941,7 +947,16 @@ function LessonView() {
       <State data={l} error={error} />
       {l && (
         <>
-          <Link to={`/courses/${l.course_id}`}>← К курсу</Link>
+          <p className="lesson-crumbs">
+            <Link to={`/courses/${l.course_id}`}>
+              ← {course.data?.title ?? "К курсу"}
+            </Link>
+            {index >= 0 && (
+              <span className="pill">
+                Урок {index + 1} из {items.length}
+              </span>
+            )}
+          </p>
           <Heading
             title={l.title}
             text={`${l.duration_minutes} мин · ${l.summary}`}
@@ -990,6 +1005,35 @@ function LessonView() {
             )}
             <p role="status">{message}</p>
           </article>
+          {index >= 0 && (
+            <nav className="lesson-nav" aria-label="Уроки курса">
+              {prev ? (
+                <Link
+                  className="button secondary"
+                  to={`/courses/${l.course_id}/lessons/${prev.id}`}
+                >
+                  <small>← Предыдущий урок</small>
+                  {prev.title}
+                </Link>
+              ) : (
+                <span />
+              )}
+              {next ? (
+                <Link
+                  className="button"
+                  to={`/courses/${l.course_id}/lessons/${next.id}`}
+                >
+                  <small>Следующий урок →</small>
+                  {next.title}
+                </Link>
+              ) : (
+                <Link className="button" to={`/courses/${l.course_id}`}>
+                  <small>Это последний урок</small>
+                  К курсу и итоговому квизу →
+                </Link>
+              )}
+            </nav>
+          )}
         </>
       )}
     </>
