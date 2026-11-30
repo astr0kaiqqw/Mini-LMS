@@ -583,28 +583,46 @@ function ResetPassword({ onReset }: { onReset: () => void }) {
 function Catalog() {
   const { data, error } = useLoad("/courses");
   const [q, setQ] = useState("");
-  const filtered = data?.filter((c: Row) =>
-    c.title.toLowerCase().includes(q.toLowerCase()),
+
+  const courses = Array.isArray(data)
+    ? data
+    : Array.isArray(data?.courses)
+      ? data.courses
+      : Array.isArray(data?.items)
+        ? data.items
+        : [];
+
+  const filtered = courses.filter((c: Row) =>
+    String(c.title ?? "").toLowerCase().includes(q.toLowerCase()),
   );
+
   return (
     <>
       <Heading
         title="Найдите свою следующую идею."
         text="Опубликованные курсы. Уроки доступны после входа и зачисления."
       />
+
       <label className="search">
         Поиск курса
-        <input value={q} onChange={(e) => setQ(e.target.value)} type="search" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          type="search"
+        />
       </label>
+
       <State data={data} error={error} />
+
       <div className="course-grid">
-        {filtered?.map((c: Row, i: number) => (
+        {filtered.map((c: Row, i: number) => (
           <Link className="course-card" key={c.id} to={`/courses/${c.id}`}>
             <div
               className={"course-art " + ["mint", "peach", "lavender"][i % 3]}
             >
               <b>{String(i + 1).padStart(2, "0")} / ↗</b>
             </div>
+
             <div className="course-body">
               <span className="eyebrow">
                 {c.lessons} уроков · {c.teacher}
@@ -615,7 +633,10 @@ function Catalog() {
           </Link>
         ))}
       </div>
-      {filtered?.length === 0 && <p>Курсов не найдено.</p>}
+
+      {filtered.length === 0 && data !== null && !error && (
+        <p>Курсов не найдено.</p>
+      )}
     </>
   );
 }
