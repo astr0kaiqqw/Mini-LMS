@@ -8,7 +8,9 @@ We used AI coding assistants. This file says who used which tool, for what, and 
 |---|---|---|---|
 | OpenAI Codex (VS Code) | Team, mostly core backend and database (Nov 5–22) | First version of the learning workflow, roles, migrations, seeds, course quizzes. Prompt: [docs/CODEX_HANDOFF.md](docs/CODEX_HANDOFF.md) | Docs mark this code as prepared with an assistant ([PROJECT_STATUS.md](docs/PROJECT_STATUS.md), [LEARNING_DEMO.md](docs/LEARNING_DEMO.md)); every member explains their own part; CI runs the tests on PostgreSQL |
 | Claude Code | Olzhas (`koishybek`) | Requirements and acceptance tests for quiz, auth and video; YouTube catalog and integration; Vercel deploy; End-term documents | See the detailed list below |
-| — | `TwpIT`, `Yogksai`, `tilektes-ismail` | *Each member adds their own row here: tool, task, what you checked* | |
+| Claude, Claude Code, Codex | Anuar (`TwpIT`) | Auth security (login lockout, password rules, change password, session cleanup, students-only enroll), auth forms, lesson navigation, quiz results | The acceptance tests from the analysis were the done criteria: the auth gap tests (AU-20…24) changed from xfail to passed and run in CI |
+| Claude, Claude Code, Codex | Yerassyl (`Yogksai`) | Docker Compose, CI checks, OWASP ZAP scan in CI | Proved the scanner works: a deliberate SQL injection endpoint was added locally and ZAP detected it; the endpoint was not committed ([test_report.md](test_report.md)) |
+| Claude, Claude Code, Codex | `tilektes-ismail` | Test plan, test cases, test report | Test cases were run on the test database and results recorded in [testing/](testing/) |
 
 ## Olzhas (`koishybek`) — Claude Code
 
