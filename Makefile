@@ -1,8 +1,9 @@
 COMPOSE = docker compose
+ZAP_TARGET ?= http://127.0.0.1:5173
 
 .DEFAULT_GOAL := help
 
-.PHONY: help init up down restart build logs ps test shell-backend shell-frontend db migrate seed
+.PHONY: help init up down restart build logs ps test shell-backend shell-frontend db migrate seed zap
 
 help: ## Показать команды
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "%-18s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -45,3 +46,11 @@ migrate: ## Применить миграции
 
 seed: ## Добавить demo-данные
 	$(COMPOSE) exec backend python database/seeds/demo_users.py
+
+zap: ## OWASP ZAP baseline-скан запущенного приложения (сначала make up)
+	@test -n "$$($(COMPOSE) ps -q frontend)" || { echo "frontend не запущен: сначала make up"; exit 1; }
+	@mkdir -p zap-reports && chmod a+w zap-reports
+	docker run --rm --network container:$$($(COMPOSE) ps -q frontend) \
+		-v "$(CURDIR)/zap-reports:/zap/wrk:rw" \
+		ghcr.io/zaproxy/zaproxy:stable \
+		zap-baseline.py -t $(ZAP_TARGET) -r zap-report.html -w zap-report.md -J zap-report.json -I

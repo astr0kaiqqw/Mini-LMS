@@ -12,3 +12,5 @@ __pycache__/
 *.sql.gz
 coverage/
 work/
+CLAUDE.md
+zap-reports/
