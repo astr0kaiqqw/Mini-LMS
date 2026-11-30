@@ -6,6 +6,8 @@ set -e
 
 if [ "$VERCEL_ENV" = "production" ] && [ -n "$DATABASE_URL" ]; then
   echo "== Production deploy: migrating database"
+  # Migrations and seeds go over a direct connection, not through the PgBouncer pooler.
+  export DATABASE_URL="${DATABASE_URL_UNPOOLED:-$DATABASE_URL}"
   python3 -m venv /tmp/lms-venv
   /tmp/lms-venv/bin/pip install --quiet --disable-pip-version-check -r backend/requirements.lock.txt
   export PYTHONPATH=backend
