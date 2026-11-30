@@ -1,5 +1,7 @@
 # Mini LMS · Учебная мастерская
 
+Сайт на Vercel: https://mini-lms-olzhas-projects-51b23e9a.vercel.app — [как устроен деплой](docs/DEPLOY.md).
+
 React + TypeScript + Vite, FastAPI + SQLAlchemy + Alembic, PostgreSQL 17.
 
 Репозиторий: https://github.com/astr0kaiqqw/Mini-LMS
