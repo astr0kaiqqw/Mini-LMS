@@ -14,3 +14,4 @@ coverage/
 work/
 CLAUDE.md
 zap-reports/
+.vercel
