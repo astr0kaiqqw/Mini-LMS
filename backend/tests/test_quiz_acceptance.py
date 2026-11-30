@@ -148,7 +148,6 @@ def test_qz11_each_submit_is_a_new_attempt(quiz):
     assert listed[0]["id"] > listed[1]["id"]
 
 
-@pytest.mark.xfail(strict=True, reason="GAP-1: teacher cannot see students' quiz results (QUIZ_TECHNICAL_DESCRIPTION, раздел 7)")
 def test_qz20_teacher_sees_student_quiz_result(quiz):
     quiz["finish"]()
     quiz["student"].post(quiz["url"] + "/attempts", json={"answers": quiz["key"]})
@@ -156,7 +155,6 @@ def test_qz20_teacher_sees_student_quiz_result(quiz):
     assert "quiz" in card
 
 
-@pytest.mark.xfail(strict=True, reason="GAP-2: student gradebook has no quiz result (QUIZ_TECHNICAL_DESCRIPTION, раздел 7)")
 def test_qz21_gradebook_shows_best_quiz_result(quiz):
     quiz["finish"]()
     quiz["student"].post(quiz["url"] + "/attempts", json={"answers": quiz["key"]})

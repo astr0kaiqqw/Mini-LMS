@@ -336,7 +336,7 @@ def test_gradebook_and_expired_session(env):
 
     s, login = env
     a = login("calculus-1.student1@demo.example.test")
-    rows = a.get("/api/me/gradebook").json()
+    rows = a.get("/api/me/gradebook").json()["items"]
     assert len(rows) == 21 and all(g["score"] is None for g in rows)
     token = a.cookies.get("lms_session")
     record = s.get(LoginSession, token_hash(token))
