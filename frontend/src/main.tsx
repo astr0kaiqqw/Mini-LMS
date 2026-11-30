@@ -4,6 +4,7 @@ import React, {
   useRef,
   createContext,
   useContext,
+  useCallback,
 } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -15,10 +16,17 @@ import {
   Navigate,
   useParams,
   useNavigate,
+  useSearchParams,
+  useLocation,
 } from "react-router-dom";
 import "./styles.css";
 import "./learning.css";
 type Row = Record<string, any>;
+// Set by <SessionWatcher>: called when a signed-in request gets 401 (AUTH-GAP-6).
+let onSessionExpired: (() => void) | null = null;
+// The login form and the first "/me" check expect 401, it is not an expired session.
+const expectsAnonymous = (path: string, method: string) =>
+  path.startsWith("/auth/") || (path === "/me" && method === "GET");
 async function api(path: string, method = "GET", body?: unknown) {
   const r = await fetch("/api" + path, {
     method,
@@ -30,6 +38,7 @@ async function api(path: string, method = "GET", body?: unknown) {
   const d = await r
     .json()
     .catch(() => ({ detail: "Некорректный ответ сервера" }));
+  if (r.status === 401 && !expectsAnonymous(path, method)) onSessionExpired?.();
   if (!r.ok)
     throw Error(
       typeof d.detail === "string" ? d.detail : "Проверьте поля формы",
@@ -98,11 +107,14 @@ function Progress({ p }: { p: Row }) {
   );
 }
 function Denied() {
+  const { pathname, search } = useLocation();
   return (
     <section className="panel">
       <h2>Нет доступа</h2>
       <p>Войдите под пользователем с нужными правами.</p>
-      <Link to="/login">Войти →</Link>
+      <Link to={`/login?next=${encodeURIComponent(pathname + search)}`}>
+        Войти →
+      </Link>
     </section>
   );
 }
@@ -131,9 +143,11 @@ function App() {
       .finally(() => setReady(true));
   }, []);
   const teacher = user && ["teacher", "admin"].includes(user.role);
+  const expire = useCallback(() => setUser(null), []);
   return (
     <UserContext.Provider value={user}>
       <BrowserRouter>
+        <SessionWatcher onExpired={expire} />
         <div className="shell">
           <aside className="sidebar">
             <Link className="brand" to="/">
@@ -295,6 +309,99 @@ function App() {
     </UserContext.Provider>
   );
 }
+// Only an internal path: "/x", never "//host" or "/\\host" (open redirect).
+function safeNext(value: string | null) {
+  return value && /^\/(?![/\\])/.test(value) ? value : null;
+}
+function SessionWatcher({ onExpired }: { onExpired: () => void }) {
+  const navigate = useNavigate();
+  useEffect(() => {
+    onSessionExpired = () => {
+      const here = window.location.pathname + window.location.search;
+      onExpired();
+      if (!window.location.pathname.startsWith("/login"))
+        navigate(`/login?expired=1&next=${encodeURIComponent(here)}`, {
+          replace: true,
+        });
+    };
+    return () => {
+      onSessionExpired = null;
+    };
+  }, [navigate, onExpired]);
+  return null;
+}
+// Same rules as check_password() on the server (decision D2).
+function passwordRules(password: string, email = "") {
+  return [
+    { ok: password.length >= 8, text: "не меньше 8 символов" },
+    { ok: /\p{L}/u.test(password), text: "хотя бы одна буква" },
+    { ok: /\d/.test(password), text: "хотя бы одна цифра" },
+    {
+      ok:
+        !password ||
+        !email ||
+        password.trim().toLowerCase() !== email.trim().toLowerCase(),
+      text: "не совпадает с email",
+    },
+  ];
+}
+function PasswordFields({
+  email = "",
+  label = "Пароль",
+}: {
+  email?: string;
+  label?: string;
+}) {
+  const [password, setPassword] = useState(""),
+    [confirm, setConfirm] = useState("");
+  const rules = passwordRules(password, email);
+  return (
+    <>
+      <label>
+        {label}
+        <input
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          maxLength={200}
+          required
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          aria-describedby="password-rules"
+        />
+      </label>
+      <ul className="password-rules" id="password-rules">
+        {rules.map((r) => (
+          <li key={r.text} className={password && r.ok ? "ok" : ""}>
+            {r.text}
+          </li>
+        ))}
+      </ul>
+      <label>
+        Повторите пароль
+        <input
+          name="confirm"
+          type="password"
+          autoComplete="new-password"
+          maxLength={200}
+          required
+          value={confirm}
+          onChange={(e) => setConfirm(e.target.value)}
+        />
+      </label>
+      {confirm && confirm !== password && (
+        <p className="micro field-error">Пароли не совпадают</p>
+      )}
+    </>
+  );
+}
+// Client check before sending; the server checks the same rules again.
+function passwordProblem(f: FormData, email = "") {
+  const password = String(f.get("password") || "");
+  if (password !== f.get("confirm")) return "Пароли не совпадают";
+  const failed = passwordRules(password, email).find((r) => !r.ok);
+  return failed ? `Пароль: ${failed.text}` : "";
+}
 function Login({
   onLogin,
   register = false,
@@ -305,8 +412,11 @@ function Login({
   admin?: boolean;
 }) {
   const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [email, setEmail] = useState("");
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const next = safeNext(params.get("next"));
   return (
     <>
       <Heading
@@ -319,17 +429,31 @@ function Login({
       />
       <form
         className="panel auth"
+        onInput={() => setError("")}
         onSubmit={async (e) => {
           e.preventDefault();
-          setBusy(true);
           setError("");
-          const f = Object.fromEntries(new FormData(e.currentTarget));
+          const form = new FormData(e.currentTarget);
+          if (register) {
+            const problem = passwordProblem(form, email);
+            if (problem) return setError(problem);
+            form.delete("confirm");
+          }
+          setBusy(true);
+          const f = Object.fromEntries(form);
           try {
             const account = await api(
               register ? "/auth/register" : "/auth/login", "POST", f,
             );
             onLogin(account);
-            navigate(account.role === "admin" ? "/admin" : account.role === "teacher" ? "/teacher" : "/my");
+            navigate(
+              next ||
+                (account.role === "admin"
+                  ? "/admin"
+                  : account.role === "teacher"
+                    ? "/teacher"
+                    : "/my"),
+            );
           } catch (e) {
             setError((e as Error).message);
           } finally {
@@ -337,6 +461,11 @@ function Login({
           }
         }}
       >
+        {params.get("expired") && !register && (
+          <p className="notice" role="status">
+            Сессия истекла, войдите снова.
+          </p>
+        )}
         {!admin ? (
           <label>
             Роль
@@ -360,23 +489,33 @@ function Login({
         )}
         <label>
           Email
-          <input name="email" type="email" autoComplete="username" required />
-        </label>
-        <label>
-          Пароль
           <input
-            name="password"
-            type="password"
-            minLength={register ? 8 : undefined}
-            autoComplete={register ? "new-password" : "current-password"}
+            name="email"
+            type="email"
+            autoComplete="username"
             required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
           />
         </label>
+        {register ? (
+          <PasswordFields email={email} />
+        ) : (
+          <label>
+            Пароль
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+        )}
         <button className="button" disabled={busy}>
           {busy ? "Отправляем…" : register ? "Создать аккаунт" : "Войти"}
         </button>
         {error && <p role="alert">{error}</p>}
-        {!admin && <Link to="/reset-password">Reset Passwords</Link>}
+        {!admin && !register && <Link to="/reset-password">Забыли пароль?</Link>}
         <Link to={register ? "/login" : "/register"}>
           {register ? "Уже есть аккаунт? Войти" : "Создать аккаунт"} →
         </Link>
@@ -393,15 +532,13 @@ function ResetPassword({ onReset }: { onReset: () => void }) {
   return (
     <>
       <Heading title="Сброс пароля" text="Попросите администратора выдать вам код и сообщить ID аккаунта." />
-      <form className="panel auth" onSubmit={async (event) => {
+      <form className="panel auth" onInput={() => setError("")} onSubmit={async (event) => {
         event.preventDefault();
         setError("");
         const fields = new FormData(event.currentTarget);
         const password = fields.get("password");
-        if (password !== fields.get("confirm")) {
-          setError("Пароли не совпадают");
-          return;
-        }
+        const problem = passwordProblem(fields);
+        if (problem) return setError(problem);
         setBusy(true);
         try {
           await api("/auth/password-reset/confirm", "POST", {
@@ -430,14 +567,7 @@ function ResetPassword({ onReset }: { onReset: () => void }) {
               <input name="code" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false}
                 pattern="[A-Za-z2-9]{4}" minLength={4} maxLength={4} required />
             </label>
-            <label>
-              Новый пароль
-              <input name="password" type="password" autoComplete="new-password" minLength={8} maxLength={200} required />
-            </label>
-            <label>
-              Повторите пароль
-              <input name="confirm" type="password" autoComplete="new-password" minLength={8} maxLength={200} required />
-            </label>
+            <PasswordFields label="Новый пароль" />
             <button className="button" disabled={busy}>
               {busy ? "Сохраняем…" : "Сохранить пароль"}
             </button>
@@ -540,6 +670,12 @@ function CourseView() {
       <State data={c} error={error} />
       {error && user?.role === "student" && (
         <Enroll courseId={courseId} onDone={reload} />
+      )}
+      {error && user && user.role !== "student" && (
+        <p className="micro">
+          Записываться на курсы могут только ученики. Преподаватель видит
+          свои курсы в разделе «Материалы».
+        </p>
       )}
       {c && (
         <>
@@ -969,7 +1105,60 @@ function Profile({ onChange }: { onChange: (u: Row) => void }) {
         <button className="button">Сохранить</button>
         <p role="status">{message}</p>
       </form>
+      <ChangePassword email={user.email} />
     </>
+  );
+}
+function ChangePassword({ email }: { email: string }) {
+  const [message, setMessage] = useState(""),
+    [error, setError] = useState(""),
+    [busy, setBusy] = useState(false),
+    [formKey, setFormKey] = useState(0);
+  return (
+    <form
+      key={formKey}
+      className="panel editor spaced"
+      onInput={() => setError("")}
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setMessage("");
+        setError("");
+        const f = new FormData(e.currentTarget);
+        const problem = passwordProblem(f, email);
+        if (problem) return setError(problem);
+        setBusy(true);
+        try {
+          await api("/me/password", "POST", {
+            current_password: f.get("current_password"),
+            new_password: f.get("password"),
+          });
+          setFormKey((k) => k + 1); // clears the fields
+          setMessage("Пароль изменён. На других устройствах выполнен выход.");
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <h2>Смена пароля</h2>
+      <label>
+        Текущий пароль
+        <input
+          name="current_password"
+          type="password"
+          autoComplete="current-password"
+          maxLength={200}
+          required
+        />
+      </label>
+      <PasswordFields email={email} label="Новый пароль" />
+      <button className="button" disabled={busy}>
+        {busy ? "Сохраняем…" : "Сменить пароль"}
+      </button>
+      {error && <p role="alert">{error}</p>}
+      <p role="status">{message}</p>
+    </form>
   );
 }
 function AllStudents() {
