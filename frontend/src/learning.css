@@ -237,3 +237,41 @@ button:disabled {
   color: #8a3020;
   margin: -6px 0 0;
 }
+.lesson-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lesson-nav {
+  display: flex;
+  flex-direction: row; /* the global nav rule is a column */
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 20px;
+}
+.lesson-nav .button {
+  display: grid;
+  gap: 2px;
+  max-width: 48%;
+  justify-content: stretch;
+  text-align: left;
+}
+.lesson-nav .button:last-child {
+  text-align: right;
+}
+.lesson-nav small {
+  font-size: 10px;
+  opacity: 0.75;
+}
+@media (max-width: 700px) {
+  .lesson-nav {
+    flex-direction: column;
+  }
+  .lesson-nav > span:empty {
+    display: none;
+  }
+  .lesson-nav .button {
+    max-width: none;
+  }
+}
