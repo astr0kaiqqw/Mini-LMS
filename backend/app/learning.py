@@ -611,12 +611,29 @@ def own_grades(user=Depends(current), s: Session = Depends(db)):
     ]
 
 
+def quiz_result(s, course_id, user_id):
+    """Best final-quiz result of one student; best_percent None = never taken (not 0%)."""
+    rows = s.execute(
+        select(QuizAttempt.correct, QuizAttempt.total, QuizAttempt.created_at).where(
+            QuizAttempt.user_id == user_id, QuizAttempt.course_id == course_id
+        )
+    ).all()
+    return dict(
+        best_percent=max((round(c / t * 100) for c, t, _ in rows), default=None),
+        attempts=len(rows),
+        last_at=max((at for _, _, at in rows), default=None),
+    )
+
+
 @router.get("/me/gradebook")
 def gradebook(user=Depends(current), s: Session = Depends(db)):
-    result = []
+    result, quizzes = [], []
     for c in s.scalars(
         select(Course).join(Enrollment).where(Enrollment.user_id == user.id)
     ):
+        quizzes.append(
+            dict(course_id=c.id, course=c.title, **quiz_result(s, c.id, user.id))
+        )
         grades = s.scalars(
             select(Grade).where(Grade.user_id == user.id, Grade.course_id == c.id)
         ).all()
@@ -643,7 +660,7 @@ def gradebook(user=Depends(current), s: Session = Depends(db)):
                     demo=False,
                 )
             )
-    return result
+    return dict(items=result, quiz=quizzes)
 
 
 @router.get("/staff/courses")
@@ -690,6 +707,7 @@ def students(
             course_id=c.id,
             course=c.title,
             **summary(s, c.id, u.id),
+            quiz=quiz_result(s, c.id, u.id),
         )
         for u, c in s.execute(query.order_by(Course.id, User.display_name))
     ]
@@ -705,6 +723,7 @@ def student_detail(
     return dict(
         name=s.get(User, user_id).display_name,
         **summary(s, course_id, user_id),
+        quiz=quiz_result(s, course_id, user_id),
         lessons=[
             dict(
                 id=l.id,

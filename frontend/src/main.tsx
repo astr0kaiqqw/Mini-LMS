@@ -1092,6 +1092,19 @@ function GradesTable({ items }: { items: Row[] }) {
     <p>Не выставлена — оценок пока нет.</p>
   );
 }
+// Best final-quiz result; "не сдавал" is not the same as 0%.
+function QuizResult({ q }: { q: Row }) {
+  if (!q?.attempts) return <span className="micro">Не сдавал</span>;
+  return (
+    <span>
+      <strong>{q.best_percent}%</strong> · попыток: {q.attempts}
+      <br />
+      <small>
+        последняя: <DateText value={q.last_at} />
+      </small>
+    </span>
+  );
+}
 function OwnGrades() {
   const { data, error } = useLoad("/me/gradebook");
   return (
@@ -1102,9 +1115,41 @@ function OwnGrades() {
       />
       <State data={data} error={error} />
       {data && (
-        <section className="panel">
-          <GradesTable items={data} />
-        </section>
+        <>
+          <section className="panel">
+            <h2>Итоговые квизы</h2>
+            {data.quiz.length ? (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Курс</th>
+                      <th>Лучший результат</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.quiz.map((q: Row) => (
+                      <tr key={q.course_id}>
+                        <td>
+                          <Link to={`/courses/${q.course_id}`}>{q.course}</Link>
+                        </td>
+                        <td>
+                          <QuizResult q={q} />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p>Вы пока не записаны на курсы.</p>
+            )}
+          </section>
+          <section className="panel spaced">
+            <h2>Оценки преподавателя</h2>
+            <GradesTable items={data.items} />
+          </section>
+        </>
       )}
     </>
   );
@@ -1274,6 +1319,7 @@ function Students() {
                 <th>Ученик</th>
                 <th>Курс</th>
                 <th>Уроки / прогресс</th>
+                <th>Итоговый квиз</th>
                 <th>Активность</th>
               </tr>
             </thead>
@@ -1292,6 +1338,9 @@ function Students() {
                   <td>
                     {r.completed}/{r.total} · {r.percent}%{" "}
                     {r.demo && <small>Тестовые</small>}
+                  </td>
+                  <td>
+                    <QuizResult q={r.quiz} />
                   </td>
                   <td>
                     <DateText value={r.last_activity} />
@@ -1325,6 +1374,9 @@ function StudentDetail({ row }: { row: Row }) {
       {data && (
         <>
           <Progress p={data} />
+          <p>
+            Итоговый квиз: <QuizResult q={data.quiz} />
+          </p>
           {data.lessons.map((l: Row) => (
             <div className="lesson-row" key={l.id}>
               <strong>{l.title}</strong>
