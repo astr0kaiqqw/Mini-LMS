@@ -1,5 +1,38 @@
 # Mini LMS · Учебная мастерская
 
+| | |
+|---|---|
+| Lecture | Monday 16:00–19:00 |
+| Group | — |
+| Team | 9 |
+| Project | Mini LMS — learning management system |
+| Live site | https://mini-lms-olzhas-projects-51b23e9a.vercel.app |
+
+| Student ID | GitHub | My contribution |
+|---|---|---|
+| 24B030315 | [astr0kaiqqw](https://github.com/astr0kaiqqw) | Core backend and database: learning workflow, server roles, Alembic migrations 0001–0008, seed data, course quizzes, admin accounts and one-time reset codes |
+| 24B030275 | [TwpIT](https://github.com/TwpIT) | Auth hardening (login lockout, password rules, change password, session cleanup, students-only enroll), auth forms, lesson navigation, quiz results for teacher and gradebook |
+| 24B031824 | [Yogksai](https://github.com/Yogksai) | Docker Compose, CI checks, OWASP ZAP security scan in CI |
+| 24B032153 | [koishybek](https://github.com/koishybek) | System analyst: requirements and acceptance tests for quiz, auth and video; ER and use-case diagrams; YouTube catalog for 120 lessons and the YouTube player; Vercel deploy |
+| — | [tilektes-ismail](https://github.com/tilektes-ismail) | QA: test plan, test cases, test report |
+
+**What the system does.** A student opens a course, studies lessons with a topic video (a lesson counts as done after 90% of the video is really watched), then takes the final course quiz; the result is saved. A teacher manages courses and lessons, grades students and sees their progress and quiz results. An administrator manages users and roles. Roles are checked on the server.
+
+**Demo components**
+
+| Component | Status | Where |
+|---|---|---|
+| 5+ functions | Works | Register/login, course catalog, enroll, lessons with YouTube video and watch progress, final quiz, gradebook, teacher course editor, teacher grading, admin users — [backend/app/learning.py](backend/app/learning.py), [frontend/src/main.tsx](frontend/src/main.tsx) |
+| Multi-language | Missing | Interface is Russian only; planned for the final |
+| Search | Works | Course catalog search, student search for teacher and admin (`GET /api/admin/students?q=`) |
+| Admin panel | Works | `/admin`: users by role, change role, issue one-time password reset code |
+
+**How to run.** Docker + Make: `cp .env.example .env && make up` → http://127.0.0.1:5173. Without Docker: see «Быстрый запуск с нуля» below. Demo logins (demo data only): student `calculus-1.student1@demo.example.test`, teacher `instructor@demo.example.test`, password `LearnDemo2026!`; admin `administrator@demo.example.test` with the same password locally (on the public site the admin password is replaced, see [docs/DEPLOY.md](docs/DEPLOY.md)).
+
+**Where things are.** Code (`src/`): [frontend/src](frontend/src) and [backend/app](backend/app). Seed data: [database/seeds](database/seeds). Migrations: [database/migrations](database/migrations). Docs: [aim, objectives, competitors, SWOT](docs/PROJECT_OVERVIEW.md), [use-case diagram](docs/USE_CASE_DIAGRAM.md), [ER diagram](docs/ER_DIAGRAM.md), [architecture](docs/ARCHITECTURE.md). AI use: [AI_USAGE.md](AI_USAGE.md). Config template: [.env.example](.env.example).
+
+---
+
 Сайт на Vercel: https://mini-lms-olzhas-projects-51b23e9a.vercel.app — [как устроен деплой](docs/DEPLOY.md).
 
 React + TypeScript + Vite, FastAPI + SQLAlchemy + Alembic, PostgreSQL 17.
