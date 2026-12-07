@@ -1958,25 +1958,112 @@ function LessonEditor({
     </form>
   );
 }
+type AccountRole = "student" | "teacher" | "admin";
+function AdminUserForm({ onCreated }: { onCreated: (email: string) => void }) {
+  const t = useT();
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="panel editor spaced"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const f = new FormData(form);
+        setBusy(true);
+        setError("");
+        try {
+          const created = await api("/admin/users", "POST", {
+            display_name: f.get("display_name"),
+            email: f.get("email"),
+            password: f.get("password"),
+            role: f.get("role"),
+          });
+          form.reset();
+          onCreated(created.email);
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <h2>{t("admin.createTitle")}</h2>
+      <label>{t("auth.name")}<input name="display_name" required maxLength={100} /></label>
+      <label>Email<input name="email" type="email" required maxLength={254} /></label>
+      <label>{t("pw.label")}<input name="password" type="password" required minLength={8} maxLength={200} autoComplete="new-password" /></label>
+      <label>{t("admin.role")}
+        <select name="role" defaultValue="student">
+          <option value="student">{t("admin.roleStudent")}</option>
+          <option value="teacher">{t("admin.roleTeacher")}</option>
+          <option value="admin">{t("admin.roleAdmin")}</option>
+        </select>
+      </label>
+      {error && <p role="alert" className="micro field-error">{error}</p>}
+      <button className="button" disabled={busy}>{t("admin.create")}</button>
+    </form>
+  );
+}
 function Admin() {
   const t = useT();
   const { locale } = useLang();
+  const me = useContext(UserContext);
   const { data, error, reload } = useLoad("/admin/users");
-  const [role, setRole] = useState<"student" | "teacher">("student");
+  const [role, setRole] = useState<AccountRole>("student");
   const [saveError, setSaveError] = useState("");
+  const [message, setMessage] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<{ id: number; display_name: string; email: string } | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [issued, setIssued] = useState<{ accountId: string; code: string; expiresAt: string } | null>(null);
   const accounts = data?.filter((user: Row) => user.role === role);
+  const tabs: [AccountRole, string][] = [
+    ["student", t("admin.students")],
+    ["teacher", t("admin.teachers")],
+    ["admin", t("admin.admins")],
+  ];
+  // Resolves to true when the request succeeded.
+  const run = (action: () => Promise<unknown>, done: string) => {
+    setSaveError("");
+    setMessage("");
+    return action()
+      .then(() => {
+        setMessage(done);
+        reload();
+        return true;
+      })
+      .catch((err) => {
+        setSaveError((err as Error).message);
+        return false;
+      });
+  };
 
   return (
     <>
       <Heading title={t("admin.title")} />
-      <div className="account-tabs" role="group" aria-label={t("admin.accountType")}>
-        <button className="account-button" type="button" aria-pressed={role === "student"} onClick={() => setRole("student")}>{t("admin.students")}</button>
-        <button className="account-button" type="button" aria-pressed={role === "teacher"} onClick={() => setRole("teacher")}>{t("admin.teachers")}</button>
+      <div className="toolbar admin-toolbar">
+        <div className="account-tabs" role="group" aria-label={t("admin.accountType")}>
+          {tabs.map(([value, label]) => (
+            <button key={value} className="account-button" type="button" aria-pressed={role === value} onClick={() => setRole(value)}>{label}</button>
+          ))}
+        </div>
+        <button className="button" type="button" aria-expanded={creating} onClick={() => setCreating((open) => !open)}>
+          {creating ? t("admin.cancel") : t("admin.create")}
+        </button>
       </div>
+      {creating && (
+        <AdminUserForm
+          onCreated={(email) => {
+            setCreating(false);
+            setSaveError("");
+            setMessage(t("admin.created", { email }));
+            reload();
+          }}
+        />
+      )}
       <State data={data} error={error} />
-      {saveError && <p role="alert">{saveError}</p>}
+      {saveError && <p role="alert" className="notice">{saveError}</p>}
+      {message && <p role="status" className="notice">{message}</p>}
       {issued && (
         <div className="notice account-reset-notice" role="status">
           <p>{t("admin.giveCode", { code: issued.code, id: issued.accountId })}</p>
@@ -1987,52 +2074,113 @@ function Admin() {
       {accounts?.length === 0 && <p>{t("admin.empty")}</p>}
       {!!accounts?.length && (
         <div className="panel account-table">
-          <table aria-label={role === "student" ? t("admin.students") : t("admin.teachers")}>
-            <thead><tr><th>ID</th><th>{t("auth.name")}</th><th>Email</th><th>{t("admin.password")}</th><th>{t("admin.role")}</th><th>{t("admin.reset")}</th></tr></thead>
+          <table aria-label={tabs.find(([value]) => value === role)?.[1]}>
+            <thead><tr><th>ID</th><th>{t("auth.name")}</th><th>Email</th><th>{t("admin.password")}</th><th>{t("admin.role")}</th><th>{t("admin.reset")}</th><th>{t("admin.actions")}</th></tr></thead>
             <tbody>
-              {accounts.map((u: Row) => (
-                <tr key={u.id}>
-                  <td>{u.account_id}</td>
-                  <td>{u.display_name}</td>
-                  <td>{u.email}</td>
-                  <td>{u.has_password ? t("admin.hasPassword") : t("admin.noPassword")}</td>
-                  <td>
-                    <select aria-label={t("admin.roleOf", { email: u.email })} value={u.role} onChange={(event) => {
-                      setSaveError("");
-                      api(`/admin/users/${u.id}/role`, "PUT", { role: event.target.value })
-                        .then(reload)
-                        .catch((err) => setSaveError(err.message));
-                    }}>
-                      <option value="student">{t("admin.roleStudent")}</option>
-                      <option value="teacher">{t("admin.roleTeacher")}</option>
-                      <option value="admin">{t("admin.roleAdmin")}</option>
-                    </select>
-                  </td>
-                  <td>
-                    <button
-                      className="account-button"
-                      type="button"
-                      aria-label={t("admin.issueFor", { name: u.display_name, email: u.email })}
-                      disabled={issuing}
-                      onClick={async () => {
-                        setIssuing(true);
-                        setIssued(null);
+              {accounts.map((u: Row) => {
+                const draft = editing && editing.id === u.id ? editing : null;
+                const isMe = me?.id === u.id;
+                return (
+                  <tr key={u.id}>
+                    <td>{u.account_id}</td>
+                    <td>
+                      {draft ? (
+                        <input aria-label={t("auth.name")} value={draft.display_name} maxLength={100} onChange={(e) => setEditing({ ...draft, display_name: e.target.value })} />
+                      ) : u.display_name}
+                    </td>
+                    <td>
+                      {draft ? (
+                        <input aria-label="Email" type="email" value={draft.email} maxLength={254} onChange={(e) => setEditing({ ...draft, email: e.target.value })} />
+                      ) : u.email}
+                    </td>
+                    <td>{u.has_password ? t("admin.hasPassword") : t("admin.noPassword")}</td>
+                    <td>
+                      <select aria-label={t("admin.roleOf", { email: u.email })} value={u.role} disabled={isMe} onChange={(event) => {
                         setSaveError("");
-                        try {
-                          const result = await api(`/admin/users/${u.id}/password-reset-code`, "POST");
-                          setIssued({ accountId: u.account_id, code: result.code, expiresAt: result.expires_at });
-                        } catch (err) {
-                          setSaveError((err as Error).message);
-                        } finally {
-                          setIssuing(false);
-                        }
-                      }}
-                    >
-                      {t("admin.issue")}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+                        setMessage("");
+                        api(`/admin/users/${u.id}/role`, "PUT", { role: event.target.value })
+                          .then(reload)
+                          .catch((err) => setSaveError(err.message));
+                      }}>
+                        <option value="student">{t("admin.roleStudent")}</option>
+                        <option value="teacher">{t("admin.roleTeacher")}</option>
+                        <option value="admin">{t("admin.roleAdmin")}</option>
+                      </select>
+                    </td>
+                    <td>
+                      {u.role === "admin" ? "—" : (
+                        <button
+                          className="account-button"
+                          type="button"
+                          aria-label={t("admin.issueFor", { name: u.display_name, email: u.email })}
+                          disabled={issuing}
+                          onClick={async () => {
+                            setIssuing(true);
+                            setIssued(null);
+                            setSaveError("");
+                            setMessage("");
+                            try {
+                              const result = await api(`/admin/users/${u.id}/password-reset-code`, "POST");
+                              setIssued({ accountId: u.account_id, code: result.code, expiresAt: result.expires_at });
+                            } catch (err) {
+                              setSaveError((err as Error).message);
+                            } finally {
+                              setIssuing(false);
+                            }
+                          }}
+                        >
+                          {t("admin.issue")}
+                        </button>
+                      )}
+                    </td>
+                    <td>
+                      <div className="account-actions">
+                        {draft ? (
+                          <>
+                            <button
+                              className="account-button"
+                              type="button"
+                              onClick={() =>
+                                run(
+                                  () => api(`/admin/users/${u.id}`, "PUT", { display_name: draft.display_name, email: draft.email }),
+                                  t("admin.updated"),
+                                ).then((ok) => ok && setEditing((current) => (current?.id === u.id ? null : current)))
+                              }
+                            >
+                              {t("admin.save")}
+                            </button>
+                            <button className="account-button" type="button" onClick={() => setEditing(null)}>{t("admin.cancel")}</button>
+                          </>
+                        ) : (
+                          <>
+                            <button
+                              className="account-button"
+                              type="button"
+                              aria-label={t("admin.editFor", { email: u.email })}
+                              onClick={() => setEditing({ id: u.id, display_name: u.display_name, email: u.email })}
+                            >
+                              {t("admin.edit")}
+                            </button>
+                            {!isMe && (
+                              <button
+                                className="account-button danger"
+                                type="button"
+                                aria-label={t("admin.deleteFor", { email: u.email })}
+                                onClick={() => {
+                                  if (!window.confirm(t("admin.confirmDelete", { email: u.email }))) return;
+                                  run(() => api(`/admin/users/${u.id}`, "DELETE"), t("admin.deleted", { email: u.email }));
+                                }}
+                              >
+                                {t("admin.delete")}
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -2040,15 +2188,6 @@ function Admin() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <LangProvider>
-      <App />
-    </LangProvider>
-  </React.StrictMode>,
-);
-
-
 function CourseQuiz({ courseId }: { courseId: number }) {
   const { t, locale } = useLang();
   const { data: q, error, reload } = useLoad(`/courses/${courseId}/quiz`);

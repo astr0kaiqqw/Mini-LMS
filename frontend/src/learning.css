@@ -311,3 +311,30 @@ button:disabled {
   min-width: 11rem;
   margin-top: 0;
 }
+
+/* Admin user management */
+.admin-toolbar {
+  margin-top: 0;
+  align-items: center;
+}
+.admin-toolbar .account-tabs {
+  margin-bottom: 0;
+}
+.account-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.account-table input {
+  padding: 6px 8px;
+  min-width: 10rem;
+}
+.account-button.danger {
+  background: #fbeee9;
+  border-color: #efcfc4;
+  color: #8a3020;
+}
+.account-button.danger:hover:not(:disabled) {
+  background: #f6e0d7;
+  border-color: #e4b6a6;
+}
