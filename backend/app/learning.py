@@ -663,6 +663,87 @@ def gradebook(user=Depends(current), s: Session = Depends(db)):
     return dict(items=result, quiz=quizzes)
 
 
+def like_pattern(q):
+    return "%" + q.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_") + "%"
+
+
+def snippet(text, limit=160):
+    text = " ".join((text or "").split())
+    return text if len(text) <= limit else text[:limit].rstrip() + "…"
+
+
+@router.get("/search")
+def search(request: Request, q: str = "", s: Session = Depends(db)):
+    q = q.strip()
+    if len(q) < 2 or len(q) > 100:
+        raise HTTPException(422, "Запрос должен содержать от 2 до 100 символов")
+    pattern = like_pattern(q)
+    courses = s.scalars(
+        select(Course)
+        .where(
+            Course.status == "published",
+            Course.title.ilike(pattern, escape="\\")
+            | Course.description.ilike(pattern, escape="\\"),
+        )
+        .order_by(Course.title, Course.id)
+        .limit(10)
+    ).all()
+    lessons = s.execute(
+        select(Lesson, Course)
+        .join(Module, Lesson.module_id == Module.id)
+        .join(Course, Module.course_id == Course.id)
+        .where(
+            Course.status == "published",
+            Lesson.title.ilike(pattern, escape="\\")
+            | Lesson.summary.ilike(pattern, escape="\\"),
+        )
+        .order_by(Course.title, Module.position, Lesson.position)
+        .limit(10)
+    ).all()
+    people = []
+    token = request.cookies.get("lms_session", "")
+    record = s.get(LoginSession, token_hash(token)) if token else None
+    viewer = s.get(User, record.user_id) if record and record.expires_at > now() else None
+    viewer_role = role(s, viewer) if viewer else None
+    if viewer_role in ("teacher", "admin"):
+        query = select(User).where(
+            User.display_name.ilike(pattern, escape="\\")
+            | User.email.ilike(pattern, escape="\\")
+        )
+        if viewer_role == "teacher":
+            query = query.where(
+                User.id.in_(
+                    select(Enrollment.user_id).where(
+                        Enrollment.course_id.in_(
+                            select(Course.id).where(
+                                (Course.teacher_id == viewer.id)
+                                | Course.id.in_(
+                                    select(CourseTeacher.course_id).where(
+                                        CourseTeacher.user_id == viewer.id
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+        people = [
+            dict(id=u.id, display_name=u.display_name, email=u.email, role=role(s, u))
+            for u in s.scalars(query.order_by(User.display_name, User.id).limit(10))
+        ]
+    return dict(
+        courses=[
+            dict(id=c.id, title=c.title, description=snippet(c.description))
+            for c in courses
+        ],
+        lessons=[
+            dict(id=l.id, title=l.title, course_id=c.id, course_title=c.title)
+            for l, c in lessons
+        ],
+        people=people,
+    )
+
+
 @router.get("/staff/courses")
 def staff_courses(user=Depends(staff), s: Session = Depends(db)):
     query = select(Course).order_by(Course.id)
@@ -998,6 +1079,86 @@ def set_role(
         target.role_id = new_role_id
     s.flush()
     return user_dict(s, target)
+
+
+class AdminUserCreate(Strict):
+    email: str = Field(max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\s*$")
+    display_name: str = Field(min_length=1, max_length=100)
+    role: Literal["student", "teacher", "admin"]
+    password: str = Field(min_length=1, max_length=200)
+
+
+def admin_only(s, user):
+    if role(s, user) != "admin":
+        raise HTTPException(403, "Только администратор")
+
+
+@router.post("/admin/users", status_code=201)
+def admin_create_user(
+    data: AdminUserCreate, user=Depends(staff), s: Session = Depends(db)
+):
+    admin_only(s, user)
+    email, name = data.email.strip().lower(), data.display_name.strip()
+    if not name:
+        raise HTTPException(422, "Укажите имя")
+    check_password(data.password, email)
+    if s.scalar(select(User.id).where(User.email == email)):
+        raise HTTPException(409, "Этот email уже зарегистрирован")
+    role_id = s.scalar(select(Role.id).where(Role.name == data.role))
+    new = User(email=email, display_name=name, role_id=role_id)
+    s.add(new)
+    s.flush()
+    s.add(Credential(user_id=new.id, password_hash=hash_password(data.password)))
+    s.add(UserProfile(user_id=new.id))
+    s.flush()
+    return dict(user_dict(s, new), has_password=True)
+
+
+class AdminUserPatch(Strict):
+    display_name: str = Field(min_length=1, max_length=100)
+
+
+@router.patch("/admin/users/{user_id}")
+def admin_update_user(
+    user_id: int, data: AdminUserPatch, user=Depends(staff), s: Session = Depends(db)
+):
+    admin_only(s, user)
+    name = data.display_name.strip()
+    if not name:
+        raise HTTPException(422, "Укажите имя")
+    target = s.get(User, user_id, with_for_update=True)
+    if not target:
+        raise HTTPException(404, "Пользователь не найден")
+    target.display_name = name
+    s.flush()
+    return dict(user_dict(s, target), has_password=bool(s.get(Credential, target.id)))
+
+
+@router.delete("/admin/users/{user_id}")
+def admin_delete_user(user_id: int, user=Depends(staff), s: Session = Depends(db)):
+    admin_only(s, user)
+    if user_id == user.id:
+        raise HTTPException(403, "Нельзя удалить самого себя")
+    target = s.get(User, user_id, with_for_update=True)
+    if not target:
+        raise HTTPException(404, "Пользователь не найден")
+    if role(s, target) == "admin" and s.scalar(
+        select(func.count()).select_from(User).join(Role).where(Role.name == "admin")
+    ) <= 1:
+        raise HTTPException(409, "Нельзя удалить последнего администратора")
+    if s.scalar(select(Course.id).where(Course.teacher_id == target.id).limit(1)):
+        raise HTTPException(
+            409, "У пользователя есть курсы: сначала удалите их или передайте другому преподавателю"
+        )
+    if s.scalar(select(Grade.id).where(Grade.author_id == target.id).limit(1)):
+        raise HTTPException(409, "Пользователь выставлял оценки: удаление уничтожило бы их")
+    email = target.email
+    # Dependent rows (credentials, sessions, profile, enrollments, progress,
+    # grades received, quiz attempts, course_teachers) go via ON DELETE CASCADE.
+    s.execute(delete(LoginAttempt).where(LoginAttempt.email == email.lower()))
+    s.execute(delete(User).where(User.id == target.id))
+    s.expire_all()
+    return {"ok": True}
 
 
 # Answer keys are serialized only for authorized course staff.
