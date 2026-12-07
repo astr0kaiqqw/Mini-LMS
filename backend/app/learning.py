@@ -449,6 +449,57 @@ def catalog(s: Session = Depends(db)):
     ]
 
 
+SEARCH_MIN_LENGTH = 2
+SEARCH_LIMIT = 30
+
+
+@router.get("/search")
+def search(q: str = "", s: Session = Depends(db)):
+    """Public catalog search: published courses and their lessons."""
+    text = q.strip()[:100]
+    if len(text) < SEARCH_MIN_LENGTH:
+        return dict(courses=[], lessons=[])
+    published = Course.status == "published"
+    courses = s.scalars(
+        select(Course)
+        .join(User, Course.teacher_id == User.id)
+        .where(
+            published,
+            Course.title.icontains(text, autoescape=True)
+            | Course.description.icontains(text, autoescape=True)
+            | User.display_name.icontains(text, autoescape=True),
+        )
+        .order_by(Course.id)
+        .limit(SEARCH_LIMIT)
+    ).all()
+    lessons = s.execute(
+        select(Lesson, Module.title, Course.id, Course.title)
+        .join(Module, Lesson.module_id == Module.id)
+        .join(Course, Module.course_id == Course.id)
+        .where(
+            published,
+            Lesson.title.icontains(text, autoescape=True)
+            | Lesson.summary.icontains(text, autoescape=True),
+        )
+        .order_by(Course.id, Module.position, Lesson.position)
+        .limit(SEARCH_LIMIT)
+    ).all()
+    return dict(
+        courses=[course_dict(s, c) for c in courses],
+        lessons=[
+            dict(
+                id=l.id,
+                title=l.title,
+                summary=l.summary,
+                module=module_title,
+                course_id=course_id,
+                course=course_title,
+            )
+            for l, module_title, course_id, course_title in lessons
+        ],
+    )
+
+
 @router.get("/courses/{course_id}")
 def course_detail(course_id: int, user=Depends(current), s: Session = Depends(db)):
     c = access(s, course_id, user)

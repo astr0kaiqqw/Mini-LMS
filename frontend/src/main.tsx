@@ -628,9 +628,41 @@ function Catalog() {
         ? data.items
         : [];
 
-  const filtered = courses.filter((c: Row) =>
-    String(c.title ?? "").toLowerCase().includes(q.toLowerCase()),
-  );
+  // From 2 characters the server searches course titles, descriptions,
+  // teachers and lesson titles; shorter input filters the loaded list.
+  const query = q.trim();
+  const [found, setFound] = useState<{ q: string; courses: Row[]; lessons: Row[] } | null>(null);
+  const [searchError, setSearchError] = useState("");
+  useEffect(() => {
+    if (query.length < 2) {
+      setFound(null);
+      setSearchError("");
+      return;
+    }
+    let active = true;
+    const timer = window.setTimeout(() => {
+      api("/search?" + new URLSearchParams({ q: query }))
+        .then((d) => {
+          if (active) {
+            setFound({ q: query, courses: d.courses ?? [], lessons: d.lessons ?? [] });
+            setSearchError("");
+          }
+        })
+        .catch((e) => active && setSearchError((e as Error).message));
+    }, 250);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [query]);
+  const searching = query.length >= 2 && found?.q !== query && !searchError;
+  const filtered: Row[] =
+    query.length >= 2
+      ? found?.q === query ? found.courses : []
+      : courses.filter((c: Row) =>
+          String(c.title ?? "").toLowerCase().includes(query.toLowerCase()),
+        );
+  const lessons: Row[] = query.length >= 2 && found?.q === query ? found.lessons : [];
 
   return (
     <>
@@ -649,6 +681,9 @@ function Catalog() {
       </label>
 
       <State data={data} error={error} />
+      {searchError && <p className="notice" role="alert">{searchError}</p>}
+      {searching && <p role="status">{t("search.searching")}</p>}
+      {query.length >= 2 && filtered.length > 0 && <h2 className="spaced">{t("search.courses")}</h2>}
 
       <div className="course-grid">
         {filtered.map((c: Row, i: number) => (
@@ -670,7 +705,20 @@ function Catalog() {
         ))}
       </div>
 
-      {filtered.length === 0 && data !== null && !error && (
+      {lessons.length > 0 && (
+        <section className="panel spaced search-lessons">
+          <h2>{t("search.lessons")}</h2>
+          <p className="micro">{t("search.lessonsHint")}</p>
+          {lessons.map((l: Row) => (
+            <Link className="lesson-row" key={l.id} to={`/courses/${l.course_id}`}>
+              <strong>{l.title}</strong>
+              <span className="pill">{l.course} · {l.module}</span>
+            </Link>
+          ))}
+        </section>
+      )}
+
+      {filtered.length === 0 && lessons.length === 0 && !searching && data !== null && !error && !searchError && (
         <p>{t("catalog.empty")}</p>
       )}
     </>
