@@ -10,7 +10,7 @@ University students and teachers run small courses through chats, shared folders
 
 ## Aim
 
-Build a web learning system where a student goes through a course — lessons with videos, then a final quiz — and the teacher sees the saved progress and results.
+By Week 15, launch a public web LMS where a student completes a 10-lesson video course and a final quiz, and the teacher sees the saved progress and score — for 12 courses and 3 roles, verified by 100+ automated tests.
 
 ## Objectives
 
@@ -46,6 +46,14 @@ Each objective is checked by an automated test or a demo step.
 | Use it for real university courses and student clubs | Moodle and Google Classroom are free and already known to teachers |
 | Translate course content and server messages into Kazakh and English (the interface already has them) | YouTube may be blocked in some networks or change embedding rules |
 | Certificates and teacher analytics on top of saved results | Free hosting limits (Vercel, Neon) if many users come at once |
+
+### Decision from the SWOT
+
+**Go, in a niche:** launch for small university courses where Moodle is too heavy, not as a general Moodle replacement.
+
+- Use strengths: pilot one real course and show teachers the real-watching data.
+- Fix weaknesses: translate course content; let teachers replace a broken video in one form.
+- Reduce threats: weekly `python testing/check_lesson_videos.py` over all 120 videos; watch the free hosting limits.
 
 ## Diagrams
 
