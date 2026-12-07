@@ -12,6 +12,7 @@ const STORAGE_KEY = "mini-lms-lang";
 const ru = {
   "lang.label": "Язык",
   "brand.sub": "учебная мастерская",
+  "brand.icon": "м.",
   "eyebrow": "УЧЕБНАЯ МАСТЕРСКАЯ",
   "nav.label": "МОЁ ПРОСТРАНСТВО",
   "nav.courses": "Курсы",
@@ -258,6 +259,40 @@ const ru = {
   "admin.created": "Пользователь {email} создан.",
   "admin.updated": "Изменения сохранены.",
   "admin.deleted": "Пользователь {email} удалён.",
+  "err.conflict": "Запись уже существует или связана с другими данными",
+  "err.login_required": "Войдите в аккаунт",
+  "err.teacher_only": "Раздел доступен преподавателю",
+  "err.admin_only": "Только администратор",
+  "err.course_not_found": "Курс не найден",
+  "err.not_your_course": "Это чужой курс",
+  "err.not_enrolled": "Вы не записаны на опубликованный курс",
+  "err.lesson_not_found": "Урок не найден",
+  "err.module_not_found": "Модуль не найден",
+  "err.user_not_found": "Пользователь не найден",
+  "err.password_rules": "Пароль: не меньше 8 символов, хотя бы одна буква и одна цифра",
+  "err.password_is_email": "Пароль не должен совпадать с email",
+  "err.wrong_credentials": "Неверный email или пароль",
+  "err.wrong_role": "Выбрана неверная роль аккаунта",
+  "err.name_required": "Укажите имя",
+  "err.email_taken": "Этот email уже зарегистрирован",
+  "err.reset_code_invalid": "Код недействителен. Проверьте ID и код или попросите администратора выдать новый.",
+  "err.current_password_wrong": "Текущий пароль указан неверно",
+  "err.students_only_enroll": "Записываться на курсы могут только ученики",
+  "err.video_needs_watching": "Видео завершается после просмотра 90% уникальных участков",
+  "err.bad_video_range": "Неверный участок видео",
+  "err.student_not_enrolled": "Ученик не записан на этот курс",
+  "err.bad_grade_kind": "Выберите верный тип оценки",
+  "err.lesson_other_course": "Урок другого курса",
+  "err.reset_code_not_for_admin": "Коды выдаются студентам и преподавателям",
+  "err.own_role": "Нельзя менять собственную роль",
+  "err.own_account_delete": "Нельзя удалить собственный аккаунт",
+  "err.user_has_courses": "Сначала передайте курсы и оценки этого преподавателя",
+  "err.quiz_locked": "Завершите все уроки курса, чтобы открыть итоговый квиз",
+  "err.quiz_staff_no_attempts": "Попытки доступны ученикам; для преподавателя открыт просмотр ответов",
+  "err.quiz_not_ready": "Квиз ещё не подготовлен для всех уроков",
+  "err.quiz_answer_all": "Выберите один ответ на каждый вопрос",
+  "err.db_unavailable": "БД или учебная схема недоступна",
+  "err.too_many_attempts": "Слишком много попыток, попробуйте через {minutes} мин.",
 };
 
 export type Key = keyof typeof ru;
@@ -266,6 +301,7 @@ type Dict = Record<Key, string>;
 const en: Dict = {
   "lang.label": "Language",
   "brand.sub": "learning workshop",
+  "brand.icon": "m.",
   "eyebrow": "LEARNING WORKSHOP",
   "nav.label": "MY SPACE",
   "nav.courses": "Courses",
@@ -512,11 +548,46 @@ const en: Dict = {
   "admin.created": "User {email} created.",
   "admin.updated": "Changes saved.",
   "admin.deleted": "User {email} deleted.",
+  "err.conflict": "The record already exists or is linked to other data",
+  "err.login_required": "Please log in",
+  "err.teacher_only": "This section is for teachers",
+  "err.admin_only": "Administrators only",
+  "err.course_not_found": "Course not found",
+  "err.not_your_course": "This course belongs to another teacher",
+  "err.not_enrolled": "You are not enrolled in a published course",
+  "err.lesson_not_found": "Lesson not found",
+  "err.module_not_found": "Module not found",
+  "err.user_not_found": "User not found",
+  "err.password_rules": "Password: at least 8 characters, at least one letter and one digit",
+  "err.password_is_email": "The password must not be the same as the email",
+  "err.wrong_credentials": "Wrong email or password",
+  "err.wrong_role": "Wrong account role selected",
+  "err.name_required": "Enter a name",
+  "err.email_taken": "This email is already registered",
+  "err.reset_code_invalid": "The code is not valid. Check the ID and code or ask the administrator for a new one.",
+  "err.current_password_wrong": "The current password is wrong",
+  "err.students_only_enroll": "Only students can enrol in courses",
+  "err.video_needs_watching": "A video is completed after 90% of it has been watched",
+  "err.bad_video_range": "Invalid video segment",
+  "err.student_not_enrolled": "The student is not enrolled in this course",
+  "err.bad_grade_kind": "Choose a valid grade type",
+  "err.lesson_other_course": "The lesson belongs to another course",
+  "err.reset_code_not_for_admin": "Codes are issued to students and teachers",
+  "err.own_role": "You cannot change your own role",
+  "err.own_account_delete": "You cannot delete your own account",
+  "err.user_has_courses": "First hand over this teacher's courses and grades",
+  "err.quiz_locked": "Complete all lessons of the course to open the final quiz",
+  "err.quiz_staff_no_attempts": "Attempts are for students; teachers can view the answers",
+  "err.quiz_not_ready": "The quiz is not ready for all lessons yet",
+  "err.quiz_answer_all": "Choose one answer for every question",
+  "err.db_unavailable": "The database or learning schema is unavailable",
+  "err.too_many_attempts": "Too many attempts, try again in {minutes} min",
 };
 
 const kk: Dict = {
   "lang.label": "Тіл",
   "brand.sub": "оқу шеберханасы",
+  "brand.icon": "м.",
   "eyebrow": "ОҚУ ШЕБЕРХАНАСЫ",
   "nav.label": "МЕНІҢ КЕҢІСТІГІМ",
   "nav.courses": "Курстар",
@@ -763,6 +834,40 @@ const kk: Dict = {
   "admin.created": "{email} пайдаланушысы құрылды.",
   "admin.updated": "Өзгерістер сақталды.",
   "admin.deleted": "{email} пайдаланушысы жойылды.",
+  "err.conflict": "Жазба бұрыннан бар немесе басқа деректермен байланысты",
+  "err.login_required": "Аккаунтқа кіріңіз",
+  "err.teacher_only": "Бұл бөлім оқытушыға арналған",
+  "err.admin_only": "Тек әкімші үшін",
+  "err.course_not_found": "Курс табылмады",
+  "err.not_your_course": "Бұл басқа оқытушының курсы",
+  "err.not_enrolled": "Сіз жарияланған курсқа жазылмағансыз",
+  "err.lesson_not_found": "Сабақ табылмады",
+  "err.module_not_found": "Модуль табылмады",
+  "err.user_not_found": "Пайдаланушы табылмады",
+  "err.password_rules": "Құпиясөз: кемінде 8 таңба, кемінде бір әріп және бір сан",
+  "err.password_is_email": "Құпиясөз email-мен бірдей болмауы керек",
+  "err.wrong_credentials": "Email немесе құпиясөз қате",
+  "err.wrong_role": "Аккаунт рөлі қате таңдалды",
+  "err.name_required": "Атыңызды көрсетіңіз",
+  "err.email_taken": "Бұл email бұрын тіркелген",
+  "err.reset_code_invalid": "Код жарамсыз. ID мен кодты тексеріңіз немесе әкімшіден жаңа код сұраңыз.",
+  "err.current_password_wrong": "Ағымдағы құпиясөз қате",
+  "err.students_only_enroll": "Курстарға тек оқушылар жазыла алады",
+  "err.video_needs_watching": "Бейне 90%-ы көрілгеннен кейін аяқталады",
+  "err.bad_video_range": "Бейне бөлігі қате",
+  "err.student_not_enrolled": "Оқушы бұл курсқа жазылмаған",
+  "err.bad_grade_kind": "Бағаның дұрыс түрін таңдаңыз",
+  "err.lesson_other_course": "Сабақ басқа курсқа жатады",
+  "err.reset_code_not_for_admin": "Кодтар студенттер мен оқытушыларға беріледі",
+  "err.own_role": "Өз рөліңізді өзгерте алмайсыз",
+  "err.own_account_delete": "Өз аккаунтыңызды жоя алмайсыз",
+  "err.user_has_courses": "Алдымен бұл оқытушының курстары мен бағаларын басқа адамға беріңіз",
+  "err.quiz_locked": "Қорытынды квизді ашу үшін курстың барлық сабағын аяқтаңыз",
+  "err.quiz_staff_no_attempts": "Әрекеттер оқушыларға арналған; оқытушы жауаптарды көре алады",
+  "err.quiz_not_ready": "Квиз барлық сабақтар үшін әлі дайын емес",
+  "err.quiz_answer_all": "Әр сұраққа бір жауап таңдаңыз",
+  "err.db_unavailable": "Дерекқор немесе оқу схемасы қолжетімсіз",
+  "err.too_many_attempts": "Тым көп әрекет, {minutes} минуттан кейін қайталаңыз",
 };
 
 const DICTS: Record<Lang, Dict> = { ru, en, kk };
@@ -796,6 +901,12 @@ export function tNow(key: Key, vars?: Vars): string {
   return translate(current, key, vars);
 }
 
+// The API sends a stable error code next to the Russian `detail` (backend/app/errors.py).
+export function errorText(code: unknown, params?: Vars): string | null {
+  const key = "err." + String(code);
+  return typeof code === "string" && key in DICTS[current] ? translate(current, key as Key, params) : null;
+}
+
 const STATUS_KEYS: Record<string, Key> = {
   "Не начат": "status.notStarted",
   "В процессе": "status.inProgress",
@@ -822,6 +933,7 @@ export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(current);
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.title = translate(lang, "footer.name");
   }, [lang]);
   const setLang = useCallback((next: Lang) => {
     current = next;

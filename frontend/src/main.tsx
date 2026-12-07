@@ -21,7 +21,7 @@ import {
 } from "react-router-dom";
 import "./styles.css";
 import "./learning.css";
-import { LangProvider, LANGS, LANG_LABELS, LANG_NAMES, tNow, useLang, useT } from "./i18n";
+import { errorText, LangProvider, LANGS, LANG_LABELS, LANG_NAMES, tNow, useLang, useT } from "./i18n";
 import type { Key, Lang, Translate } from "./i18n";
 type Row = Record<string, any>;
 // Set by <SessionWatcher>: called when a signed-in request gets 401 (AUTH-GAP-6).
@@ -43,7 +43,8 @@ async function api(path: string, method = "GET", body?: unknown) {
   if (r.status === 401 && !expectsAnonymous(path, method)) onSessionExpired?.();
   if (!r.ok)
     throw Error(
-      typeof d.detail === "string" ? d.detail : tNow("api.checkFields"),
+      errorText(d.code, d.params) ??
+        (typeof d.detail === "string" ? d.detail : tNow("api.checkFields")),
     );
   return d;
 }
@@ -183,7 +184,7 @@ function App() {
         <div className="shell">
           <aside className="sidebar">
             <Link className="brand" to="/">
-              <span className="brand-icon">м.</span>
+              <span className="brand-icon">{t("brand.icon")}</span>
               <span>
                 Mini LMS<small>{t("brand.sub")}</small>
               </span>

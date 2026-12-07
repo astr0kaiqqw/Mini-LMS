@@ -1,10 +1,12 @@
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from sqlalchemy.exc import SQLAlchemyError
 from .config import CORS_ORIGINS
 from .db import engine
 from .demo import COURSES
+from .errors import coded_http_exception
 
 app = FastAPI(title="Mini LMS · Учебная мастерская", version="0.2.0")
 app.add_middleware(
@@ -14,6 +16,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_headers=["*"],
 )
+app.add_exception_handler(StarletteHTTPException, coded_http_exception)
 
 
 SECURITY_HEADERS = {
