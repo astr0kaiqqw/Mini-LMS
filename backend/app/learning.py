@@ -977,6 +977,92 @@ def issue_password_reset_code(
     return {"code": code, "expires_at": expires_at}
 
 
+def admin(user=Depends(staff), s: Session = Depends(db)):
+    if role(s, user) != "admin":
+        raise HTTPException(403, "Только администратор")
+    return user
+
+
+def admin_user_dict(s, u):
+    return dict(user_dict(s, u), has_password=s.get(Credential, u.id) is not None)
+
+
+def email_taken(s, email, except_id=None):
+    query = select(User.id).where(User.email == email)
+    if except_id is not None:
+        query = query.where(User.id != except_id)
+    return s.scalar(query) is not None
+
+
+class AdminUserUpdate(Strict):
+    email: str = Field(max_length=254, pattern=r"^[^@\s]+@[^@\s]+$")
+    display_name: str = Field(min_length=1, max_length=100)
+
+
+class AdminUserCreate(AdminUserUpdate):
+    # Passwords keep their spaces; email and name are stripped in the endpoint.
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=False)
+    email: str = Field(max_length=254, pattern=r"^\s*[^@\s]+@[^@\s]+\s*$")
+    role: Literal["student", "teacher", "admin"] = "student"
+    password: str = Field(min_length=1, max_length=200)
+
+
+@router.post("/admin/users", status_code=201)
+def admin_create_user(
+    data: AdminUserCreate, user=Depends(admin), s: Session = Depends(db)
+):
+    email, name = data.email.strip().lower(), data.display_name.strip()
+    if not name:
+        raise HTTPException(422, "Укажите имя")
+    check_password(data.password, email)
+    if email_taken(s, email):
+        raise HTTPException(409, "Этот email уже зарегистрирован")
+    role_id = s.scalar(select(Role.id).where(Role.name == data.role))
+    new = User(email=email, display_name=name, role_id=role_id)
+    s.add(new)
+    s.flush()
+    s.add(Credential(user_id=new.id, password_hash=hash_password(data.password)))
+    s.add(UserProfile(user_id=new.id))
+    s.flush()
+    s.refresh(new)  # account_id is filled in by the database
+    return admin_user_dict(s, new)
+
+
+@router.put("/admin/users/{user_id}")
+def admin_update_user(
+    user_id: int, data: AdminUserUpdate, user=Depends(admin), s: Session = Depends(db)
+):
+    target = s.get(User, user_id, with_for_update=True)
+    if not target:
+        raise HTTPException(404, "Пользователь не найден")
+    email = data.email.lower()
+    if email_taken(s, email, except_id=target.id):
+        raise HTTPException(409, "Этот email уже зарегистрирован")
+    target.email, target.display_name = email, data.display_name
+    s.flush()
+    return admin_user_dict(s, target)
+
+
+@router.delete("/admin/users/{user_id}")
+def admin_delete_user(user_id: int, user=Depends(admin), s: Session = Depends(db)):
+    if user_id == user.id:
+        raise HTTPException(403, "Нельзя удалить собственный аккаунт")
+    target = s.get(User, user_id, with_for_update=True)
+    if not target:
+        raise HTTPException(404, "Пользователь не найден")
+    # courses.teacher_id and grades.author_id are ON DELETE RESTRICT.
+    owns_course = s.scalar(select(Course.id).where(Course.teacher_id == target.id).limit(1))
+    gave_grade = s.scalar(select(Grade.id).where(Grade.author_id == target.id).limit(1))
+    if owns_course or gave_grade:
+        raise HTTPException(409, "Сначала передайте курсы и оценки этого преподавателя")
+    # Profile, password, sessions, enrollments, progress, own grades and quiz
+    # attempts are removed by ON DELETE CASCADE.
+    s.execute(delete(LoginAttempt).where(LoginAttempt.email == target.email))
+    s.delete(target)
+    s.flush()
+    return {"ok": True}
+
+
 class RoleInput(Strict):
     role: Literal["student", "teacher", "admin"]
 
