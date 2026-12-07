@@ -723,6 +723,7 @@ function CourseView() {
   const { courseId = "" } = useParams();
   const { data: c, error, reload } = useLoad("/courses/" + courseId);
   const user = useContext(UserContext);
+  const { t, status } = useLang();
   return (
     <>
       <State data={c} error={error} />
@@ -731,8 +732,7 @@ function CourseView() {
       )}
       {error && user && user.role !== "student" && (
         <p className="micro">
-          Записываться на курсы могут только ученики. Преподаватель видит
-          свои курсы в разделе «Материалы».
+          {t("course.studentsOnly")}
         </p>
       )}
       {c && (
@@ -756,11 +756,11 @@ function CourseView() {
                         </Link>
                         <p className="micro">{l.summary}</p>
                         <span>
-                          {l.duration_minutes} мин ·{" "}
-                          {l.video ? "Видео" : "Текст"} · {l.status}
+                          {t("course.min", { n: l.duration_minutes })} ·{" "}
+                          {l.video ? t("course.video") : t("course.text")} · {status(l.status)}
                         </span>
                         {l.demo && (
-                          <span className="pill">Тестовый прогресс</span>
+                          <span className="pill">{t("demoProgress")}</span>
                         )}
                       </div>
                     </div>
@@ -847,6 +847,7 @@ function TrackedVideo({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const t = useWatchTracker(lesson.id, onProgress);
+  const tr = useT();
   function tick() {
     const v = video.current!;
     t.sample(v.currentTime, v.playbackRate, !v.paused && !v.seeking);
@@ -866,14 +867,11 @@ function TrackedVideo({
         onPlay={t.restart}
         onRateChange={t.reset}
         onError={() =>
-          t.setError(
-            "Видео недоступно или источник не поддерживает HTML5. Прогресс не начисляется.",
-          )
+          t.setError(tr("video.unavailable"))
         }
       />
       <p className="micro">
-        Завершение после 90% уникального просмотра. Перемотка не добавляет
-        проценты.
+        {tr("video.rule")}
       </p>
       {t.error && <p role="alert">{t.error}</p>}
     </>
@@ -893,7 +891,7 @@ function loadYouTube(): Promise<any> {
     script.src = "https://www.youtube.com/iframe_api";
     script.onerror = () => {
       youtubeApi = null;
-      reject(Error("YouTube недоступен"));
+      reject(Error("YouTube unavailable"));
     };
     document.head.append(script);
   });
@@ -910,6 +908,7 @@ function YouTubeVideo({
 }) {
   const box = useRef<HTMLDivElement>(null);
   const t = useWatchTracker(lesson.id, onProgress);
+  const tr = useT();
   const [unavailable, setUnavailable] = useState(false),
     [warning, setWarning] = useState("");
   useEffect(() => {
@@ -933,9 +932,7 @@ function YouTubeVideo({
             onReady: () => {
               const real = player.getDuration();
               if (real && Math.abs(real - lesson.video_duration) > 3)
-                setWarning(
-                  "Длительность видео на YouTube изменилась — сообщите преподавателю.",
-                );
+                setWarning(tr("video.ytChanged"));
             },
             onStateChange: () => (playing() ? t.restart() : t.reset()),
             onPlaybackRateChange: () => t.reset(),
@@ -965,9 +962,9 @@ function YouTubeVideo({
     <>
       {unavailable ? (
         <p className="notice" role="alert">
-          Видео недоступно на сайте. Прогресс не начисляется.{" "}
+          {tr("video.ytUnavailable")}{" "}
           <a href={link} target="_blank" rel="noopener noreferrer">
-            Открыть на YouTube
+            {tr("video.ytOpen")}
           </a>
         </p>
       ) : (
@@ -976,8 +973,7 @@ function YouTubeVideo({
         </div>
       )}
       <p className="micro">
-        Видео с YouTube. Завершение после 90% уникального просмотра; перемотка,
-        пауза и фоновая вкладка не добавляют проценты.
+        {tr("video.ytRule")}
       </p>
       {warning && <p role="alert">{warning}</p>}
       {t.error && <p role="alert">{t.error}</p>}
@@ -986,6 +982,7 @@ function YouTubeVideo({
 }
 function LessonView() {
   const { lessonId } = useParams();
+  const { t, status } = useLang();
   const { data: l, error, reload } = useLoad("/lessons/" + lessonId);
   // Lesson order of the course (modules, then lessons): used for prev/next.
   const course = useLoad(l ? `/courses/${l.course_id}` : null);
@@ -1007,22 +1004,22 @@ function LessonView() {
         <>
           <p className="lesson-crumbs">
             <Link to={`/courses/${l.course_id}`}>
-              ← {course.data?.title ?? "К курсу"}
+              ← {course.data?.title ?? t("lesson.toCourse")}
             </Link>
             {index >= 0 && (
               <span className="pill">
-                Урок {index + 1} из {items.length}
+                {t("lesson.of", { n: index + 1, total: items.length })}
               </span>
             )}
           </p>
           <Heading
             title={l.title}
-            text={`${l.duration_minutes} мин · ${l.summary}`}
+            text={`${t("course.min", { n: l.duration_minutes })} · ${l.summary}`}
           />
           <article className="panel prose">
             <p>
-              {(p || l).status}
-              {(p || l).demo ? " · Тестовый прогресс" : ""}
+              {status((p || l).status)}
+              {(p || l).demo ? ` · ${t("demoProgress")}` : ""}
             </p>
             {l.video_url ? (
               <>
@@ -1031,15 +1028,15 @@ function LessonView() {
                 ) : (
                   <TrackedVideo key={l.id} lesson={l} onProgress={setP} />
                 )}
-                <p>Просмотрено: {(p || l).video_percent ?? 0}%</p>
+                <p>{t("lesson.watched", { n: (p || l).video_percent ?? 0 })}</p>
               </>
             ) : (
-              <p className="micro">Текстовый урок. Видео не добавлено.</p>
+              <p className="micro">{t("lesson.textOnly")}</p>
             )}
             <div className="lesson-content">{l.content}</div>
-            <h2>Практика</h2>
+            <h2>{t("lesson.practice")}</h2>
             <p>
-              {l.practice || "Повтори пример из урока и объясни результат."}
+              {l.practice || t("lesson.practiceDefault")}
             </p>
             {!l.video_url && (
               <button
@@ -1049,7 +1046,7 @@ function LessonView() {
                   setBusy(true);
                   try {
                     await api(`/lessons/${l.id}/complete`, "POST");
-                    setMessage("Урок завершён. Прогресс сохранён.");
+                    setMessage(t("lesson.completed"));
                     reload();
                   } catch (e) {
                     setMessage((e as Error).message);
@@ -1058,19 +1055,19 @@ function LessonView() {
                   }
                 }}
               >
-                Завершить урок
+                {t("lesson.complete")}
               </button>
             )}
             <p role="status">{message}</p>
           </article>
           {index >= 0 && (
-            <nav className="lesson-nav" aria-label="Уроки курса">
+            <nav className="lesson-nav" aria-label={t("lesson.navLabel")}>
               {prev ? (
                 <Link
                   className="button secondary"
                   to={`/courses/${l.course_id}/lessons/${prev.id}`}
                 >
-                  <small>← Предыдущий урок</small>
+                  <small>{t("lesson.prev")}</small>
                   {prev.title}
                 </Link>
               ) : (
@@ -1081,13 +1078,13 @@ function LessonView() {
                   className="button"
                   to={`/courses/${l.course_id}/lessons/${next.id}`}
                 >
-                  <small>Следующий урок →</small>
+                  <small>{t("lesson.next")}</small>
                   {next.title}
                 </Link>
               ) : (
                 <Link className="button" to={`/courses/${l.course_id}`}>
-                  <small>Это последний урок</small>
-                  К курсу и итоговому квизу →
+                  <small>{t("lesson.last")}</small>
+                  {t("lesson.toQuiz")}
                 </Link>
               )}
             </nav>
@@ -1098,16 +1095,17 @@ function LessonView() {
   );
 }
 function GradesTable({ items }: { items: Row[] }) {
+  const t = useT();
   return items.length ? (
     <div className="table-wrap">
       <table>
         <thead>
           <tr>
-            <th>Курс / урок</th>
-            <th>Тип</th>
-            <th>Оценка</th>
-            <th>Комментарий</th>
-            <th>Автор / изменение</th>
+            <th>{t("grades.courseLesson")}</th>
+            <th>{t("grades.type")}</th>
+            <th>{t("grades.score")}</th>
+            <th>{t("grades.comment")}</th>
+            <th>{t("grades.author")}</th>
           </tr>
         </thead>
         <tbody>
@@ -1116,24 +1114,24 @@ function GradesTable({ items }: { items: Row[] }) {
               <td>
                 {g.course}
                 <br />
-                {g.lesson || "Итог за курс"}
+                {g.lesson || t("grades.courseTotal")}
               </td>
               <td>
                 {
                   (
                     {
-                      course: "Итог",
-                      lesson: "Урок",
-                      practice: "Практика",
+                      course: t("grades.kindCourse"),
+                      lesson: t("grades.kindLesson"),
+                      practice: t("grades.kindPractice"),
                     } as Row
                   )[g.kind]
                 }
               </td>
               <td>
                 <strong>
-                  {g.score === null ? "Не выставлена" : `${g.score} / 100`}
+                  {g.score === null ? t("grades.notSet") : `${g.score} / 100`}
                 </strong>
-                {g.demo && <small> · Тестовая</small>}
+                {g.demo && <small> · {t("grades.demo")}</small>}
               </td>
               <td>{g.comment || "—"}</td>
               <td>
@@ -1147,42 +1145,44 @@ function GradesTable({ items }: { items: Row[] }) {
       </table>
     </div>
   ) : (
-    <p>Не выставлена — оценок пока нет.</p>
+    <p>{t("grades.none")}</p>
   );
 }
 // Best final-quiz result; "не сдавал" is not the same as 0%.
 function QuizResult({ q }: { q: Row }) {
-  if (!q?.attempts) return <span className="micro">Не сдавал</span>;
+  const t = useT();
+  if (!q?.attempts) return <span className="micro">{t("quizResult.none")}</span>;
   return (
     <span>
-      <strong>{q.best_percent}%</strong> · попыток: {q.attempts}
+      <strong>{q.best_percent}%</strong> · {t("quizResult.attempts", { n: q.attempts })}
       <br />
       <small>
-        последняя: <DateText value={q.last_at} />
+        {t("quizResult.last")} <DateText value={q.last_at} />
       </small>
     </span>
   );
 }
 function OwnGrades() {
+  const t = useT();
   const { data, error } = useLoad("/me/gradebook");
   return (
     <>
       <Heading
-        title="Мои оценки"
-        text="Шкала 0–100. Ноль — выставленная оценка, отдельно от отсутствия оценки."
+        title={t("own.title")}
+        text={t("own.text")}
       />
       <State data={data} error={error} />
       {data && (
         <>
           <section className="panel">
-            <h2>Итоговые квизы</h2>
+            <h2>{t("own.quizzes")}</h2>
             {data.quiz.length ? (
               <div className="table-wrap">
                 <table>
                   <thead>
                     <tr>
-                      <th>Курс</th>
-                      <th>Лучший результат</th>
+                      <th>{t("own.course")}</th>
+                      <th>{t("own.best")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1200,11 +1200,11 @@ function OwnGrades() {
                 </table>
               </div>
             ) : (
-              <p>Вы пока не записаны на курсы.</p>
+              <p>{t("own.noCourses")}</p>
             )}
           </section>
           <section className="panel spaced">
-            <h2>Оценки преподавателя</h2>
+            <h2>{t("own.teacherGrades")}</h2>
             <GradesTable items={data.items} />
           </section>
         </>
@@ -1214,10 +1214,11 @@ function OwnGrades() {
 }
 function Profile({ onChange }: { onChange: (u: Row) => void }) {
   const user = useContext(UserContext)!;
+  const t = useT();
   const [message, setMessage] = useState("");
   return (
     <>
-      <Heading title="Мой профиль" text={`ID ${user.account_id} · ${user.email} · ${user.role}`} />
+      <Heading title={t("profile.title")} text={`ID ${user.account_id} · ${user.email} · ${roleName(t, user.role)}`} />
       <form
         className="panel editor"
         onSubmit={async (e) => {
@@ -1230,14 +1231,14 @@ function Profile({ onChange }: { onChange: (u: Row) => void }) {
                 bio: f.get("bio"),
               }),
             );
-            setMessage("Сохранено");
+            setMessage(t("profile.saved"));
           } catch (e) {
             setMessage((e as Error).message);
           }
         }}
       >
         <label>
-          Имя
+          {t("auth.name")}
           <input
             name="display_name"
             defaultValue={user.display_name}
@@ -1246,10 +1247,10 @@ function Profile({ onChange }: { onChange: (u: Row) => void }) {
           />
         </label>
         <label>
-          О себе
+          {t("profile.about")}
           <textarea name="bio" defaultValue={user.bio} maxLength={500} />
         </label>
-        <button className="button">Сохранить</button>
+        <button className="button">{t("profile.save")}</button>
         <p role="status">{message}</p>
       </form>
       <ChangePassword email={user.email} />
@@ -1281,7 +1282,7 @@ function ChangePassword({ email }: { email: string }) {
             new_password: f.get("password"),
           });
           setFormKey((k) => k + 1); // clears the fields
-          setMessage("Пароль изменён. На других устройствах выполнен выход.");
+          setMessage(t("profile.passwordChanged"));
         } catch (err) {
           setError((err as Error).message);
         } finally {
@@ -1289,9 +1290,9 @@ function ChangePassword({ email }: { email: string }) {
         }
       }}
     >
-      <h2>Смена пароля</h2>
+      <h2>{t("profile.changePassword")}</h2>
       <label>
-        Текущий пароль
+        {t("profile.currentPassword")}
         <input
           name="current_password"
           type="password"
@@ -1300,9 +1301,9 @@ function ChangePassword({ email }: { email: string }) {
           required
         />
       </label>
-      <PasswordFields email={email} label="Новый пароль" />
+      <PasswordFields email={email} label={t("pw.new")} />
       <button className="button" disabled={busy}>
-        {busy ? "Сохраняем…" : "Сменить пароль"}
+        {busy ? t("profile.changing") : t("profile.change")}
       </button>
       {error && <p role="alert">{error}</p>}
       <p role="status">{message}</p>
@@ -1310,28 +1311,30 @@ function ChangePassword({ email }: { email: string }) {
   );
 }
 function AllStudents() {
+  const t = useT();
   const [q, setQ] = useState("");
   const { data, error, reload } = useLoad("/admin/students?" + new URLSearchParams({ q }));
   return <>
-    <Heading title="Ученики" text="Все зарегистрированные ученики, включая тех, кто ещё не записан на курс." />
+    <Heading title={t("students.title")} text={t("students.allText")} />
     <div className="toolbar">
-      <label>Поиск по имени или почте
+      <label>{t("students.searchNameEmail")}
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
-      <button className="button secondary" onClick={reload}>Обновить список</button>
+      <button className="button secondary" onClick={reload}>{t("students.refresh")}</button>
     </div>
     <State data={data} error={error} />
     {data && <section className="panel table-wrap">
-      <table><thead><tr><th>ID</th><th>Имя</th><th>Логин (почта)</th><th>Роль</th></tr></thead>
+      <table><thead><tr><th>ID</th><th>{t("auth.name")}</th><th>{t("students.login")}</th><th>{t("auth.role")}</th></tr></thead>
         <tbody>{data.map((u: Row) => <tr key={u.id}>
-          <td>{u.id}</td><td>{u.display_name}</td><td>{u.email}</td><td>Ученик</td>
+          <td>{u.id}</td><td>{u.display_name}</td><td>{u.email}</td><td>{t("auth.student")}</td>
         </tr>)}</tbody>
       </table>
-      {!data.length && <p>Ученики не найдены.</p>}
+      {!data.length && <p>{t("students.empty")}</p>}
     </section>}
   </>;
 }
 function Students() {
+  const t = useT();
   const courses = useLoad("/staff/courses");
   const [cid, setCid] = useState(""),
     [q, setQ] = useState(""),
@@ -1343,16 +1346,16 @@ function Students() {
   return (
     <>
       <Heading
-        title="Ученики"
-        text="Ученики ваших курсов. Демонстрационная активность отмечена отдельно."
+        title={t("students.title")}
+        text={t("students.text")}
       />
       <div className="toolbar">
         <label>
-          Поиск по имени
+          {t("students.searchName")}
           <input value={q} onChange={(e) => setQ(e.target.value)} />
         </label>
         <label>
-          Курс
+          {t("students.course")}
           <select
             value={cid}
             onChange={(e) => {
@@ -1360,7 +1363,7 @@ function Students() {
               setSelection(null);
             }}
           >
-            <option value="">Все мои курсы</option>
+            <option value="">{t("students.allMine")}</option>
             {courses.data?.map((c: Row) => (
               <option key={c.id} value={c.id}>
                 {c.title}
@@ -1375,11 +1378,11 @@ function Students() {
           <table>
             <thead>
               <tr>
-                <th>Ученик</th>
-                <th>Курс</th>
-                <th>Уроки / прогресс</th>
-                <th>Итоговый квиз</th>
-                <th>Активность</th>
+                <th>{t("students.student")}</th>
+                <th>{t("students.course")}</th>
+                <th>{t("students.lessonsProgress")}</th>
+                <th>{t("students.quiz")}</th>
+                <th>{t("students.activity")}</th>
               </tr>
             </thead>
             <tbody>
@@ -1396,7 +1399,7 @@ function Students() {
                   <td>{r.course}</td>
                   <td>
                     {r.completed}/{r.total} · {r.percent}%{" "}
-                    {r.demo && <small>Тестовые</small>}
+                    {r.demo && <small>{t("students.demoShort")}</small>}
                   </td>
                   <td>
                     <QuizResult q={r.quiz} />
@@ -1408,7 +1411,7 @@ function Students() {
               ))}
             </tbody>
           </table>
-          {!data.length && <p>Ученики не найдены.</p>}
+          {!data.length && <p>{t("students.empty")}</p>}
         </section>
       )}
       {selection && (
@@ -1421,6 +1424,7 @@ function Students() {
   );
 }
 function StudentDetail({ row }: { row: Row }) {
+  const { t, status } = useLang();
   const { data, error } = useLoad(
     `/staff/courses/${row.course_id}/students/${row.user_id}`,
   );
@@ -1434,19 +1438,19 @@ function StudentDetail({ row }: { row: Row }) {
         <>
           <Progress p={data} />
           <p>
-            Итоговый квиз: <QuizResult q={data.quiz} />
+            {t("students.quizLabel")} <QuizResult q={data.quiz} />
           </p>
           {data.lessons.map((l: Row) => (
             <div className="lesson-row" key={l.id}>
               <strong>{l.title}</strong>
               <span>
-                {l.status} ·{" "}
-                {l.video ? `${l.video_percent ?? 0}% видео` : "Текст"}{" "}
-                {l.demo ? "· Тестовые данные" : ""}
+                {status(l.status)} ·{" "}
+                {l.video ? t("students.videoPercent", { n: l.video_percent ?? 0 }) : t("course.text")}{" "}
+                {l.demo ? t("students.demoData") : ""}
               </span>
             </div>
           ))}
-          <h3>Оценки</h3>
+          <h3>{t("students.grades")}</h3>
           <GradesTable items={data.grades} />
         </>
       )}
