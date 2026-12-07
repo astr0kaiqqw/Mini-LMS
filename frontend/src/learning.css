@@ -311,3 +311,27 @@ button:disabled {
   min-width: 11rem;
   margin-top: 0;
 }
+
+/* Unified search results under the catalog field */
+.search-results { margin: 18px 0 26px; display: grid; gap: 18px; }
+.search-results p { margin: 0; }
+.search-group h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.search-group ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.search-group li > a, .search-person { display: grid; gap: 2px; padding: 8px 10px; border-radius: 8px; }
+.search-group li > a:hover { background: #f3f5ef; }
+.search-group li span { font-size: 12px; color: #69746e; }
+.search-group mark { background: #e4f1bd; color: inherit; border-radius: 3px; padding: 0 1px; }
+
+/* Admin: add form, search, inline edit */
+.admin-add { margin-bottom: 20px; display: grid; gap: 14px; }
+.admin-add h2 { margin: 0; }
+.admin-add-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
+.admin-add-grid label { display: grid; gap: 6px; font-size: 12px; }
+.admin-add .account-button { justify-self: start; }
+.admin-tools { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.admin-tools .account-tabs { margin-bottom: 0; }
+.admin-inline { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.admin-inline input { padding: 5px 8px; }
+.admin-actions { display: flex; gap: 6px; }
+.account-button.danger { color: #9b2c2c; border-color: #e5c4c4; background: #fbefee; }
+.account-button.danger:hover:not(:disabled) { background: #f5dcdc; border-color: #d9a8a8; }

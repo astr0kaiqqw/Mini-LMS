@@ -21,7 +21,7 @@ import {
 } from "react-router-dom";
 import "./styles.css";
 import "./learning.css";
-import { LangProvider, LANGS, LANG_LABELS, LANG_NAMES, tNow, useLang, useT } from "./i18n";
+import { LangProvider, LANGS, LANG_LABELS, LANG_NAMES, tNow, translateServer, useLang, useT } from "./i18n";
 import type { Key, Lang, Translate } from "./i18n";
 type Row = Record<string, any>;
 // Set by <SessionWatcher>: called when a signed-in request gets 401 (AUTH-GAP-6).
@@ -41,11 +41,21 @@ async function api(path: string, method = "GET", body?: unknown) {
     .json()
     .catch(() => ({ detail: tNow("api.badResponse") }));
   if (r.status === 401 && !expectsAnonymous(path, method)) onSessionExpired?.();
-  if (!r.ok)
-    throw Error(
-      typeof d.detail === "string" ? d.detail : tNow("api.checkFields"),
-    );
+  if (!r.ok) throw Error(errorText(d.detail));
   return d;
+}
+// Known Russian server messages are translated; validation arrays carrying one
+// of them (e.g. "Value error, ...") show it, other arrays get the generic text.
+function errorText(detail: unknown): string {
+  if (typeof detail === "string") return translateServer(detail);
+  if (Array.isArray(detail)) {
+    for (const item of detail) {
+      const msg = typeof item?.msg === "string" ? item.msg.replace(/^Value error, /, "") : "";
+      const shown = msg && translateServer(msg);
+      if (shown && shown !== msg) return shown;
+    }
+  }
+  return tNow("api.checkFields");
 }
 function useLoad(path: string | null) {
   const [data, setData] = useState<any>(null),
@@ -614,6 +624,107 @@ function ResetPassword({ onReset }: { onReset: () => void }) {
   );
 }
 
+function Highlight({ text, q }: { text: string; q: string }) {
+  const needle = q.trim();
+  if (!needle) return <>{text}</>;
+  const parts = text.split(new RegExp("(" + needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "i"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        part.toLowerCase() === needle.toLowerCase() ? <mark key={i}>{part}</mark> : part,
+      )}
+    </>
+  );
+}
+
+function SearchResults({ q }: { q: string }) {
+  const t = useT();
+  const term = q.trim();
+  const [debounced, setDebounced] = useState("");
+  const [result, setResult] = useState<Row | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setDebounced(term), 250);
+    return () => window.clearTimeout(id);
+  }, [term]);
+  useEffect(() => {
+    let active = true;
+    if (debounced.length < 2) {
+      setResult(null);
+      setError("");
+      setBusy(false);
+      return;
+    }
+    setBusy(true);
+    api("/search?q=" + encodeURIComponent(debounced))
+      .then((d) => {
+        if (!active) return;
+        setResult(d);
+        setError("");
+      })
+      .catch((e) => {
+        if (active) setError(e.message);
+      })
+      .finally(() => {
+        if (active) setBusy(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [debounced]);
+
+  if (term.length < 2) return null;
+  const groups: { key: "courses" | "lessons" | "people"; title: string }[] = [
+    { key: "courses", title: t("search.courses") },
+    { key: "lessons", title: t("search.lessons") },
+    { key: "people", title: t("search.people") },
+  ];
+  const total = result ? groups.reduce((n, g) => n + (result[g.key]?.length ?? 0), 0) : 0;
+  return (
+    <section className="search-results panel" aria-label={t("search.results")} aria-busy={busy}>
+      {error && <p role="alert">{error}</p>}
+      {!error && !result && <p role="status">{t("search.loading")}</p>}
+      {!error && result && total === 0 && !busy && <p role="status">{t("search.empty")}</p>}
+      {!error &&
+        result &&
+        groups.map(({ key, title }) =>
+          result[key]?.length ? (
+            <div className="search-group" key={key}>
+              <h3>
+                {title} <span className="pill">{result[key].length}</span>
+              </h3>
+              <ul>
+                {result[key].map((item: Row) => (
+                  <li key={key + item.id}>
+                    {key === "courses" && (
+                      <Link to={`/courses/${item.id}`}>
+                        <strong><Highlight text={item.title} q={debounced} /></strong>
+                        {item.description && <span><Highlight text={item.description} q={debounced} /></span>}
+                      </Link>
+                    )}
+                    {key === "lessons" && (
+                      <Link to={`/courses/${item.course_id}/lessons/${item.id}`}>
+                        <strong><Highlight text={item.title} q={debounced} /></strong>
+                        <span>{t("search.inCourse", { course: item.course_title })}</span>
+                      </Link>
+                    )}
+                    {key === "people" && (
+                      <div className="search-person">
+                        <strong><Highlight text={item.display_name} q={debounced} /></strong>
+                        <span><Highlight text={item.email} q={debounced} /> · {t(`role.${item.role}` as "role.student")}</span>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null,
+        )}
+    </section>
+  );
+}
+
 function Catalog() {
   const t = useT();
   const { data, error } = useLoad("/courses");
@@ -644,8 +755,11 @@ function Catalog() {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           type="search"
+          maxLength={100}
         />
       </label>
+      {q.trim().length < 2 && q.trim().length > 0 && <p className="micro">{t("search.hint")}</p>}
+      <SearchResults q={q} />
 
       <State data={data} error={error} />
 
@@ -1958,25 +2072,100 @@ function LessonEditor({
     </form>
   );
 }
+function AddUserForm({ onCreated, onError }: { onCreated: (email: string) => void; onError: (message: string) => void }) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  return (
+    <form
+      className="panel admin-add"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const form = e.currentTarget;
+        const f = new FormData(form);
+        setBusy(true);
+        onError("");
+        try {
+          const email = String(f.get("email") ?? "").trim();
+          await api("/admin/users", "POST", {
+            email,
+            display_name: String(f.get("display_name") ?? "").trim(),
+            role: String(f.get("role")),
+            password: String(f.get("password") ?? ""),
+          });
+          form.reset();
+          onCreated(email);
+        } catch (err) {
+          onError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <h2>{t("admin.addTitle")}</h2>
+      <div className="admin-add-grid">
+        <label>{t("auth.name")}<input name="display_name" required maxLength={100} autoComplete="off" /></label>
+        <label>Email<input name="email" type="email" required maxLength={254} autoComplete="off" /></label>
+        <label>{t("admin.role")}
+          <select name="role" defaultValue="student">
+            <option value="student">{t("admin.roleStudent")}</option>
+            <option value="teacher">{t("admin.roleTeacher")}</option>
+            <option value="admin">{t("admin.roleAdmin")}</option>
+          </select>
+        </label>
+        <label>{t("pw.label")}<input name="password" type="password" required maxLength={200} autoComplete="new-password" /></label>
+      </div>
+      <button className="account-button" disabled={busy}>{busy ? t("admin.creating") : t("admin.create")}</button>
+    </form>
+  );
+}
+
 function Admin() {
   const t = useT();
   const { locale } = useLang();
+  const me = useContext(UserContext);
   const { data, error, reload } = useLoad("/admin/users");
-  const [role, setRole] = useState<"student" | "teacher">("student");
+  const [role, setRole] = useState<"student" | "teacher" | "admin">("student");
+  const [query, setQuery] = useState("");
   const [saveError, setSaveError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
   const [issuing, setIssuing] = useState(false);
   const [issued, setIssued] = useState<{ accountId: string; code: string; expiresAt: string } | null>(null);
-  const accounts = data?.filter((user: Row) => user.role === role);
+  const needle = query.trim().toLowerCase();
+  const accounts = data?.filter((user: Row) =>
+    needle
+      ? `${user.display_name} ${user.email}`.toLowerCase().includes(needle)
+      : user.role === role,
+  );
+  const fail = (err: unknown) => {
+    setNotice("");
+    setSaveError((err as Error).message);
+  };
 
   return (
     <>
       <Heading title={t("admin.title")} />
-      <div className="account-tabs" role="group" aria-label={t("admin.accountType")}>
-        <button className="account-button" type="button" aria-pressed={role === "student"} onClick={() => setRole("student")}>{t("admin.students")}</button>
-        <button className="account-button" type="button" aria-pressed={role === "teacher"} onClick={() => setRole("teacher")}>{t("admin.teachers")}</button>
+      <AddUserForm
+        onError={setSaveError}
+        onCreated={(email) => {
+          setNotice(t("admin.created", { email }));
+          reload();
+        }}
+      />
+      <div className="admin-tools">
+        <div className="account-tabs" role="group" aria-label={t("admin.accountType")}>
+          <button className="account-button" type="button" aria-pressed={!needle && role === "student"} onClick={() => { setQuery(""); setRole("student"); }}>{t("admin.students")}</button>
+          <button className="account-button" type="button" aria-pressed={!needle && role === "teacher"} onClick={() => { setQuery(""); setRole("teacher"); }}>{t("admin.teachers")}</button>
+          <button className="account-button" type="button" aria-pressed={!needle && role === "admin"} onClick={() => { setQuery(""); setRole("admin"); }}>{t("admin.roleAdmin")}</button>
+        </div>
+        <label className="search">
+          {t("admin.search")}
+          <input type="search" value={query} maxLength={100} onChange={(e) => setQuery(e.target.value)} />
+        </label>
       </div>
       <State data={data} error={error} />
       {saveError && <p role="alert">{saveError}</p>}
+      {notice && <p role="status">{notice}</p>}
       {issued && (
         <div className="notice account-reset-notice" role="status">
           <p>{t("admin.giveCode", { code: issued.code, id: issued.accountId })}</p>
@@ -1984,24 +2173,44 @@ function Admin() {
           <button className="account-button" type="button" onClick={() => setIssued(null)}>{t("admin.hideCode")}</button>
         </div>
       )}
-      {accounts?.length === 0 && <p>{t("admin.empty")}</p>}
+      {accounts?.length === 0 && <p>{needle ? t("admin.noMatches") : t("admin.empty")}</p>}
       {!!accounts?.length && (
         <div className="panel account-table">
-          <table aria-label={role === "student" ? t("admin.students") : t("admin.teachers")}>
-            <thead><tr><th>ID</th><th>{t("auth.name")}</th><th>Email</th><th>{t("admin.password")}</th><th>{t("admin.role")}</th><th>{t("admin.reset")}</th></tr></thead>
+          <table aria-label={needle ? t("admin.title") : role === "student" ? t("admin.students") : role === "teacher" ? t("admin.teachers") : t("admin.roleAdmin")}>
+            <thead><tr><th>ID</th><th>{t("auth.name")}</th><th>Email</th><th>{t("admin.password")}</th><th>{t("admin.role")}</th><th>{t("admin.reset")}</th><th>{t("admin.actions")}</th></tr></thead>
             <tbody>
               {accounts.map((u: Row) => (
                 <tr key={u.id}>
                   <td>{u.account_id}</td>
-                  <td>{u.display_name}</td>
+                  <td>
+                    {editing && editing.id === u.id ? (
+                      <form
+                        className="admin-inline"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          setSaveError("");
+                          api(`/admin/users/${u.id}`, "PATCH", { display_name: editing.name.trim() })
+                            .then(() => { setEditing(null); reload(); })
+                            .catch(fail);
+                        }}
+                      >
+                        <input aria-label={t("admin.nameOf", { email: u.email })} value={editing.name} maxLength={100} required autoFocus onChange={(e) => setEditing({ id: u.id, name: e.target.value })} />
+                        <button className="account-button" type="submit">{t("admin.save")}</button>
+                        <button className="account-button" type="button" onClick={() => setEditing(null)}>{t("admin.cancel")}</button>
+                      </form>
+                    ) : (
+                      u.display_name
+                    )}
+                  </td>
                   <td>{u.email}</td>
                   <td>{u.has_password ? t("admin.hasPassword") : t("admin.noPassword")}</td>
                   <td>
                     <select aria-label={t("admin.roleOf", { email: u.email })} value={u.role} onChange={(event) => {
                       setSaveError("");
+                      setNotice("");
                       api(`/admin/users/${u.id}/role`, "PUT", { role: event.target.value })
                         .then(reload)
-                        .catch((err) => setSaveError(err.message));
+                        .catch(fail);
                     }}>
                       <option value="student">{t("admin.roleStudent")}</option>
                       <option value="teacher">{t("admin.roleTeacher")}</option>
@@ -2018,17 +2227,37 @@ function Admin() {
                         setIssuing(true);
                         setIssued(null);
                         setSaveError("");
+                        setNotice("");
                         try {
                           const result = await api(`/admin/users/${u.id}/password-reset-code`, "POST");
                           setIssued({ accountId: u.account_id, code: result.code, expiresAt: result.expires_at });
                         } catch (err) {
-                          setSaveError((err as Error).message);
+                          fail(err);
                         } finally {
                           setIssuing(false);
                         }
                       }}
                     >
                       {t("admin.issue")}
+                    </button>
+                  </td>
+                  <td className="admin-actions">
+                    <button className="account-button" type="button" aria-label={t("admin.editFor", { name: u.display_name, email: u.email })} onClick={() => setEditing({ id: u.id, name: u.display_name })}>{t("admin.edit")}</button>
+                    <button
+                      className="account-button danger"
+                      type="button"
+                      disabled={u.id === me?.id}
+                      aria-label={t("admin.deleteFor", { name: u.display_name, email: u.email })}
+                      onClick={() => {
+                        if (!window.confirm(t("admin.confirmDelete", { name: u.display_name, email: u.email }))) return;
+                        setSaveError("");
+                        setNotice("");
+                        api(`/admin/users/${u.id}`, "DELETE")
+                          .then(() => { setNotice(t("admin.deleted", { email: u.email })); reload(); })
+                          .catch(fail);
+                      }}
+                    >
+                      {t("admin.delete")}
                     </button>
                   </td>
                 </tr>
