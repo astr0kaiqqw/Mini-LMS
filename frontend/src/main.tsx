@@ -21,6 +21,8 @@ import {
 } from "react-router-dom";
 import "./styles.css";
 import "./learning.css";
+import { LangProvider, LANGS, LANG_LABELS, LANG_NAMES, tNow, useLang, useT } from "./i18n";
+import type { Key, Lang, Translate } from "./i18n";
 type Row = Record<string, any>;
 // Set by <SessionWatcher>: called when a signed-in request gets 401 (AUTH-GAP-6).
 let onSessionExpired: (() => void) | null = null;
@@ -37,11 +39,11 @@ async function api(path: string, method = "GET", body?: unknown) {
   });
   const d = await r
     .json()
-    .catch(() => ({ detail: "Некорректный ответ сервера" }));
+    .catch(() => ({ detail: tNow("api.badResponse") }));
   if (r.status === 401 && !expectsAnonymous(path, method)) onSessionExpired?.();
   if (!r.ok)
     throw Error(
-      typeof d.detail === "string" ? d.detail : "Проверьте поля формы",
+      typeof d.detail === "string" ? d.detail : tNow("api.checkFields"),
     );
   return d;
 }
@@ -73,47 +75,52 @@ function useLoad(path: string | null) {
 }
 const UserContext = createContext<Row | null>(null);
 function Heading({ title, text = "" }: { title: string; text?: string }) {
+  const t = useT();
   return (
     <div className="page-heading">
-      <span className="eyebrow">УЧЕБНАЯ МАСТЕРСКАЯ</span>
+      <span className="eyebrow">{t("eyebrow")}</span>
       <h1>{title}</h1>
       <p>{text}</p>
     </div>
   );
 }
 function State({ data, error }: { data: any; error: string }) {
+  const t = useT();
   return error ? (
     <p className="notice" role="alert">
       {error}
     </p>
   ) : data === null ? (
-    <p role="status">Загрузка…</p>
+    <p role="status">{t("loading")}</p>
   ) : null;
 }
 function DateText({ value }: { value: any }) {
+  const { t, locale } = useLang();
   return (
-    <>{value ? new Date(value).toLocaleString("ru-RU") : "Нет активности"}</>
+    <>{value ? new Date(value).toLocaleString(locale) : t("noActivity")}</>
   );
 }
 function Progress({ p }: { p: Row }) {
+  const t = useT();
   return (
     <>
       <strong>
-        {p.completed} / {p.total} уроков · {p.percent}%
+        {t("progress.lessons", { completed: p.completed, total: p.total, percent: p.percent })}
       </strong>
       <progress value={p.percent} max={100} />
-      {p.demo && <small className="pill">Тестовые показатели</small>}
+      {p.demo && <small className="pill">{t("demoMetrics")}</small>}
     </>
   );
 }
 function Denied() {
   const { pathname, search } = useLocation();
+  const t = useT();
   return (
     <section className="panel">
-      <h2>Нет доступа</h2>
-      <p>Войдите под пользователем с нужными правами.</p>
+      <h2>{t("denied.title")}</h2>
+      <p>{t("denied.text")}</p>
       <Link to={`/login?next=${encodeURIComponent(pathname + search)}`}>
-        Войти →
+        {t("denied.login")}
       </Link>
     </section>
   );
@@ -132,7 +139,32 @@ function Guard({
     <>{children}</>
   );
 }
+function LangSwitcher() {
+  const { lang, setLang, t } = useLang();
+  return (
+    <div className="lang-switch" role="group" aria-label={t("lang.label")}>
+      {LANGS.map((code: Lang) => (
+        <button
+          key={code}
+          type="button"
+          className="lang-button"
+          aria-pressed={lang === code}
+          lang={code}
+          title={LANG_NAMES[code]}
+          onClick={() => setLang(code)}
+        >
+          {LANG_LABELS[code]}
+        </button>
+      ))}
+    </div>
+  );
+}
+const roleName = (t: Translate, role: unknown) =>
+  role === "student" || role === "teacher" || role === "admin"
+    ? t(`role.${role}` as Key)
+    : String(role ?? "");
 function App() {
+  const t = useT();
   const [user, setUser] = useState<Row | null>(null),
     [ready, setReady] = useState(false),
     [error, setError] = useState("");
@@ -153,35 +185,36 @@ function App() {
             <Link className="brand" to="/">
               <span className="brand-icon">м.</span>
               <span>
-                Mini LMS<small>учебная мастерская</small>
+                Mini LMS<small>{t("brand.sub")}</small>
               </span>
             </Link>
-            <p className="nav-label">МОЁ ПРОСТРАНСТВО</p>
+            <p className="nav-label">{t("nav.label")}</p>
             <nav>
-              <NavLink to="/courses">Курсы</NavLink>
+              <NavLink to="/courses">{t("nav.courses")}</NavLink>
               {user && (
                 <>
-                  <NavLink to="/my">Моё обучение</NavLink>
-                  <NavLink to="/grades">Мои оценки</NavLink>
-                  <NavLink to="/profile">Профиль</NavLink>
+                  <NavLink to="/my">{t("nav.my")}</NavLink>
+                  <NavLink to="/grades">{t("nav.grades")}</NavLink>
+                  <NavLink to="/profile">{t("nav.profile")}</NavLink>
                 </>
               )}
               {teacher && (
                 <>
-                  <NavLink to="/teacher">Материалы</NavLink>
-                  <NavLink to="/teacher/students">Ученики</NavLink>
-                  <NavLink to="/teacher/grades">Оценки</NavLink>
+                  <NavLink to="/teacher">{t("nav.materials")}</NavLink>
+                  <NavLink to="/teacher/students">{t("nav.students")}</NavLink>
+                  <NavLink to="/teacher/grades">{t("nav.teacherGrades")}</NavLink>
                 </>
               )}
               {user?.role === "admin" && (
-                <NavLink to="/admin">Пользователи</NavLink>
+                <NavLink to="/admin">{t("nav.users")}</NavLink>
               )}
             </nav>
             <div className="sidebar-bottom">
+              <LangSwitcher />
               <p>
                 {user
-                  ? `${user.display_name} · ${user.role}`
-                  : "Каталог открыт для всех"}
+                  ? `${user.display_name} · ${roleName(t, user.role)}`
+                  : t("side.public")}
               </p>
               {user ? (
                 <button
@@ -195,24 +228,24 @@ function App() {
                     }
                   }}
                 >
-                  Выйти
+                  {t("btn.logout")}
                 </button>
               ) : (
                 <Link className="button" to="/login">
-                  Войти
+                  {t("btn.login")}
                 </Link>
               )}
             </div>
           </aside>
           <div className="workspace">
             <header className="topbar">
-              <span>Пространство для новых знаний</span>
-              <span className="pill">PostgreSQL · учебные данные</span>
+              <span>{t("top.tagline")}</span>
+              <span className="pill">{t("top.db")}</span>
             </header>
             <main>
               {error && <p role="alert">{error}</p>}
               {!ready ? (
-                <p>Проверяем сессию…</p>
+                <p>{t("app.checking")}</p>
               ) : (
                 <Routes>
                   <Route path="/" element={user ? <Catalog /> : <Navigate to="/register" replace />} />
@@ -294,14 +327,14 @@ function App() {
                   />
                   <Route
                     path="*"
-                    element={<Heading title="Страница не найдена" />}
+                    element={<Heading title={t("notFound")} />}
                   />
                 </Routes>
               )}
             </main>
             <footer>
-              Mini LMS · Учебная мастерская{" "}
-              <span>Результаты сохраняются. Тестовые записи подписаны.</span>
+              {t("footer.name")}{" "}
+              <span>{t("footer.note")}</span>
             </footer>
           </div>
         </div>
@@ -331,34 +364,35 @@ function SessionWatcher({ onExpired }: { onExpired: () => void }) {
   return null;
 }
 // Same rules as check_password() on the server (decision D2).
-function passwordRules(password: string, email = "") {
+function passwordRules(t: Translate, password: string, email = "") {
   return [
-    { ok: password.length >= 8, text: "не меньше 8 символов" },
-    { ok: /\p{L}/u.test(password), text: "хотя бы одна буква" },
-    { ok: /\d/.test(password), text: "хотя бы одна цифра" },
+    { ok: password.length >= 8, text: t("pw.min8") },
+    { ok: /\p{L}/u.test(password), text: t("pw.letter") },
+    { ok: /\d/.test(password), text: t("pw.digit") },
     {
       ok:
         !password ||
         !email ||
         password.trim().toLowerCase() !== email.trim().toLowerCase(),
-      text: "не совпадает с email",
+      text: t("pw.notEmail"),
     },
   ];
 }
 function PasswordFields({
   email = "",
-  label = "Пароль",
+  label,
 }: {
   email?: string;
   label?: string;
 }) {
+  const t = useT();
   const [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState("");
-  const rules = passwordRules(password, email);
+  const rules = passwordRules(t, password, email);
   return (
     <>
       <label>
-        {label}
+        {label ?? t("pw.label")}
         <input
           name="password"
           type="password"
@@ -378,7 +412,7 @@ function PasswordFields({
         ))}
       </ul>
       <label>
-        Повторите пароль
+        {t("pw.repeat")}
         <input
           name="confirm"
           type="password"
@@ -390,17 +424,17 @@ function PasswordFields({
         />
       </label>
       {confirm && confirm !== password && (
-        <p className="micro field-error">Пароли не совпадают</p>
+        <p className="micro field-error">{t("pw.mismatch")}</p>
       )}
     </>
   );
 }
 // Client check before sending; the server checks the same rules again.
-function passwordProblem(f: FormData, email = "") {
+function passwordProblem(t: Translate, f: FormData, email = "") {
   const password = String(f.get("password") || "");
-  if (password !== f.get("confirm")) return "Пароли не совпадают";
-  const failed = passwordRules(password, email).find((r) => !r.ok);
-  return failed ? `Пароль: ${failed.text}` : "";
+  if (password !== f.get("confirm")) return t("pw.mismatch");
+  const failed = passwordRules(t, password, email).find((r) => !r.ok);
+  return failed ? t("pw.problem", { rule: failed.text }) : "";
 }
 function Login({
   onLogin,
@@ -411,6 +445,7 @@ function Login({
   register?: boolean;
   admin?: boolean;
 }) {
+  const t = useT();
   const [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
     [email, setEmail] = useState("");
@@ -420,11 +455,9 @@ function Login({
   return (
     <>
       <Heading
-        title={register ? "Регистрация" : admin ? "Вход администратора" : "Вход"}
+        title={register ? t("auth.register") : admin ? t("auth.adminLogin") : t("auth.login")}
         text={
-          register
-            ? "Выберите роль и создайте аккаунт."
-            : "Войдите, чтобы открыть свои уроки и результаты."
+          register ? t("auth.registerText") : t("auth.loginText")
         }
       />
       <form
@@ -435,7 +468,7 @@ function Login({
           setError("");
           const form = new FormData(e.currentTarget);
           if (register) {
-            const problem = passwordProblem(form, email);
+            const problem = passwordProblem(t, form, email);
             if (problem) return setError(problem);
             form.delete("confirm");
           }
@@ -463,22 +496,22 @@ function Login({
       >
         {params.get("expired") && !register && (
           <p className="notice" role="status">
-            Сессия истекла, войдите снова.
+            {t("auth.expired")}
           </p>
         )}
         {!admin ? (
           <label>
-            Роль
+            {t("auth.role")}
             <select name="role" defaultValue="" required>
-              <option value="" disabled>Выберите роль</option>
-              <option value="student">Ученик</option>
-              <option value="teacher">Учитель</option>
+              <option value="" disabled>{t("auth.chooseRole")}</option>
+              <option value="student">{t("auth.student")}</option>
+              <option value="teacher">{t("auth.teacher")}</option>
             </select>
           </label>
         ) : <input type="hidden" name="role" value="admin" />}
         {register && (
           <label>
-            Имя
+            {t("auth.name")}
             <input
               name="display_name"
               maxLength={100}
@@ -502,7 +535,7 @@ function Login({
           <PasswordFields email={email} />
         ) : (
           <label>
-            Пароль
+            {t("pw.label")}
             <input
               name="password"
               type="password"
@@ -512,32 +545,33 @@ function Login({
           </label>
         )}
         <button className="button" disabled={busy}>
-          {busy ? "Отправляем…" : register ? "Создать аккаунт" : "Войти"}
+          {busy ? t("auth.sending") : register ? t("auth.create") : t("btn.login")}
         </button>
         {error && <p role="alert">{error}</p>}
-        {!admin && !register && <Link to="/reset-password">Забыли пароль?</Link>}
+        {!admin && !register && <Link to="/reset-password">{t("auth.forgot")}</Link>}
         <Link to={register ? "/login" : "/register"}>
-          {register ? "Уже есть аккаунт? Войти" : "Создать аккаунт"} →
+          {register ? t("auth.haveAccount") : t("auth.create")} →
         </Link>
-        {!register && !admin && <Link to="/admin/login">Вход администратора →</Link>}
+        {!register && !admin && <Link to="/admin/login">{t("auth.adminLink")}</Link>}
       </form>
     </>
   );
 }
 function ResetPassword({ onReset }: { onReset: () => void }) {
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
 
   return (
     <>
-      <Heading title="Сброс пароля" text="Попросите администратора выдать вам код и сообщить ID аккаунта." />
+      <Heading title={t("reset.title")} text={t("reset.text")} />
       <form className="panel auth" onInput={() => setError("")} onSubmit={async (event) => {
         event.preventDefault();
         setError("");
         const fields = new FormData(event.currentTarget);
         const password = fields.get("password");
-        const problem = passwordProblem(fields);
+        const problem = passwordProblem(t, fields);
         if (problem) return setError(problem);
         setBusy(true);
         try {
@@ -555,32 +589,33 @@ function ResetPassword({ onReset }: { onReset: () => void }) {
         }
       }}>
         {done ? (
-          <p role="status">Пароль обновлён. Войдите с новым паролем.</p>
+          <p role="status">{t("reset.done")}</p>
         ) : (
           <>
             <label>
-              ID аккаунта
+              {t("reset.accountId")}
               <input name="account_id" inputMode="numeric" pattern="[0-9]{12}" minLength={12} maxLength={12} required />
             </label>
             <label>
-              Код сброса
+              {t("reset.code")}
               <input name="code" autoComplete="one-time-code" autoCapitalize="characters" spellCheck={false}
                 pattern="[A-Za-z2-9]{4}" minLength={4} maxLength={4} required />
             </label>
-            <PasswordFields label="Новый пароль" />
+            <PasswordFields label={t("pw.new")} />
             <button className="button" disabled={busy}>
-              {busy ? "Сохраняем…" : "Сохранить пароль"}
+              {busy ? t("reset.saving") : t("reset.save")}
             </button>
           </>
         )}
         {error && <p role="alert">{error}</p>}
-        <Link to="/login">К форме входа</Link>
+        <Link to="/login">{t("reset.back")}</Link>
       </form>
     </>
   );
 }
 
 function Catalog() {
+  const t = useT();
   const { data, error } = useLoad("/courses");
   const [q, setQ] = useState("");
 
@@ -599,12 +634,12 @@ function Catalog() {
   return (
     <>
       <Heading
-        title="Найдите свою следующую идею."
-        text="Опубликованные курсы. Уроки доступны после входа и зачисления."
+        title={t("catalog.title")}
+        text={t("catalog.text")}
       />
 
       <label className="search">
-        Поиск курса
+        {t("catalog.search")}
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -625,7 +660,7 @@ function Catalog() {
 
             <div className="course-body">
               <span className="eyebrow">
-                {c.lessons} уроков · {c.teacher}
+                {t("catalog.lessons", { n: c.lessons })} · {c.teacher}
               </span>
               <h3>{c.title}</h3>
               <p>{c.description}</p>
@@ -635,21 +670,22 @@ function Catalog() {
       </div>
 
       {filtered.length === 0 && data !== null && !error && (
-        <p>Курсов не найдено.</p>
+        <p>{t("catalog.empty")}</p>
       )}
     </>
   );
 }
 function MyCourses() {
+  const t = useT();
   const { data, error } = useLoad("/me/courses");
   return (
     <>
       <Heading
-        title="Моё обучение"
-        text="Прогресс курса — доля завершённых уроков."
+        title={t("my.title")}
+        text={t("my.text")}
       />
       <State data={data} error={error} />
-      {data?.length === 0 && <p>Вы пока не зачислены ни на один курс.</p>}
+      {data?.length === 0 && <p>{t("my.empty")}</p>}
       {data?.map((c: Row) => (
         <section className="panel spaced" key={c.id}>
           <h2>
@@ -657,7 +693,7 @@ function MyCourses() {
           </h2>
           <Progress p={c.progress} />
           <p>
-            Последняя активность: <DateText value={c.progress.last_activity} />
+            {t("my.lastActivity")} <DateText value={c.progress.last_activity} />
           </p>
         </section>
       ))}
@@ -665,6 +701,7 @@ function MyCourses() {
   );
 }
 function Enroll({ courseId, onDone }: { courseId: string; onDone: () => void }) {
+  const t = useT();
   const [error, setError] = useState("");
   return (
     <section className="panel">
@@ -676,7 +713,7 @@ function Enroll({ courseId, onDone }: { courseId: string; onDone: () => void }) 
             .catch((e) => setError(e.message))
         }
       >
-        Записаться на курс
+        {t("course.enroll")}
       </button>
       {error && <p role="alert">{error}</p>}
     </section>
@@ -1220,6 +1257,7 @@ function Profile({ onChange }: { onChange: (u: Row) => void }) {
   );
 }
 function ChangePassword({ email }: { email: string }) {
+  const t = useT();
   const [message, setMessage] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false),
@@ -1234,7 +1272,7 @@ function ChangePassword({ email }: { email: string }) {
         setMessage("");
         setError("");
         const f = new FormData(e.currentTarget);
-        const problem = passwordProblem(f, email);
+        const problem = passwordProblem(t, f, email);
         if (problem) return setError(problem);
         setBusy(true);
         try {
@@ -1993,7 +2031,9 @@ function Admin() {
 }
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
-    <App />
+    <LangProvider>
+      <App />
+    </LangProvider>
   </React.StrictMode>,
 );
 

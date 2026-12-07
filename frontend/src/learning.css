@@ -275,3 +275,31 @@ button:disabled {
     max-width: none;
   }
 }
+
+.lang-switch {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.lang-button {
+  flex: 1;
+  padding: 7px 0;
+  border: 1px solid #d9e0d3;
+  border-radius: 7px;
+  background: #fffefb;
+  color: #3e5b46;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+.lang-button:hover {
+  background: #f3f5ef;
+}
+.lang-button[aria-pressed="true"] {
+  background: #214c3d;
+  border-color: #214c3d;
+  color: #fff;
+}
+.lang-button:focus-visible {
+  outline: 2px solid #477863;
+}
