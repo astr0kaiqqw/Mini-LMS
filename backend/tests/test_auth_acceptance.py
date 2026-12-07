@@ -199,6 +199,10 @@ def test_au13_permission_matrix(actors):
         ("DELETE", "/api/staff/courses/{c}", None,                                       (401, 403, 403, None, 403, None)),
         ("GET", "/api/admin/users", None,                                                (401, 403, 403, 403, 403, 200)),
         ("PUT", "/api/admin/users/{sid}/role", dict(role="student"),                     (401, 403, 403, 403, 403, 200)),
+        ("GET", "/api/search?q=ab", None,                                                (200, 200, 200, 200, 200, 200)),
+        ("POST", "/api/admin/users", dict(email="matrix.new@demo.example.test", display_name="Проба", role="student", password="matrixpass1"), (401, 403, 403, 403, 403, 201)),
+        ("PATCH", "/api/admin/users/{sid}", dict(display_name="Имя"),                    (401, 403, 403, 403, 403, 200)),
+        ("DELETE", "/api/admin/users/{sid}", None,                                       (401, 403, 403, 403, 403, None)),
     ]
     mismatches = []
     for method, path, body, expected in matrix:
