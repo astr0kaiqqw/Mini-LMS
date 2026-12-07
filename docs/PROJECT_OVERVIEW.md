@@ -36,7 +36,7 @@ Each objective is checked by an automated test or a demo step.
 
 | Strengths | Weaknesses |
 |---|---|
-| Clear path for the student: lessons → videos → quiz → result | Interface only in Russian (no multi-language yet) |
+| Clear path for the student: lessons → videos → quiz → result | Interface is translated (RU / EN / KZ), but course content and server error messages are Russian only |
 | Rules are enforced on the server: roles, quiz score, video progress | Videos depend on YouTube: a deleted video breaks a lesson until it is replaced |
 | Automated acceptance tests and a security scan (OWASP ZAP) in CI | Demo content only; no real course authors yet |
 | Public deploy that updates from GitHub | Small team, part of the code was written with AI help and must be understood by everyone |
@@ -44,7 +44,7 @@ Each objective is checked by an automated test or a demo step.
 | Opportunities | Threats |
 |---|---|
 | Use it for real university courses and student clubs | Moodle and Google Classroom are free and already known to teachers |
-| Add Kazakh and English to reach more students | YouTube may be blocked in some networks or change embedding rules |
+| Translate course content and server messages into Kazakh and English (the interface already has them) | YouTube may be blocked in some networks or change embedding rules |
 | Certificates and teacher analytics on top of saved results | Free hosting limits (Vercel, Neon) if many users come at once |
 
 ## Diagrams

@@ -23,7 +23,7 @@
 | Component | Status | Where |
 |---|---|---|
 | 5+ functions | Works | Register/login, course catalog, enroll, lessons with YouTube video and watch progress, final quiz, gradebook, teacher course editor, teacher grading, admin users — [backend/app/learning.py](backend/app/learning.py), [frontend/src/main.tsx](frontend/src/main.tsx) |
-| Multi-language | Missing | Interface is Russian only; planned for the final |
+| Multi-language | Works | RU / EN / KZ switcher in the sidebar (choice saved in the browser); interface strings in [frontend/src/i18n.ts](frontend/src/i18n.ts). Course and lesson content from the database and server error messages stay in Russian |
 | Search | Works | Course catalog search, student search for teacher and admin (`GET /api/admin/students?q=`) |
 | Admin panel | Works | `/admin`: users by role, change role, issue one-time password reset code |
 
