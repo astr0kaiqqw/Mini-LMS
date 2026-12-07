@@ -1458,19 +1458,20 @@ function StudentDetail({ row }: { row: Row }) {
   );
 }
 function TeacherGrades() {
+  const t = useT();
   const courses = useLoad("/staff/courses");
   const [cid, setCid] = useState("");
   return (
     <>
       <Heading
-        title="Оценки"
-        text="Оценка урока, практики или итог за курс. Изменение сохраняет автора и время."
+        title={t("tgrades.title")}
+        text={t("tgrades.text")}
       />
       <State data={courses.data} error={courses.error} />
       <label>
-        Курс
+        {t("students.course")}
         <select value={cid} onChange={(e) => setCid(e.target.value)}>
-          <option value="">Выберите курс</option>
+          <option value="">{t("tgrades.chooseCourse")}</option>
           {courses.data?.map((c: Row) => (
             <option key={c.id} value={c.id}>
               {c.title}
@@ -1483,6 +1484,7 @@ function TeacherGrades() {
   );
 }
 function GradeEditor({ cid }: { cid: string }) {
+  const t = useT();
   const students = useLoad("/staff/students?course_id=" + cid),
     course = useLoad("/courses/" + cid);
   const [uid, setUid] = useState(""),
@@ -1521,7 +1523,7 @@ function GradeEditor({ cid }: { cid: string }) {
               score: Number(f.get("score")),
               comment: f.get("comment"),
             });
-            setMessage("Оценка сохранена");
+            setMessage(t("tgrades.saved"));
             setVersion((v) => v + 1);
             detail.reload();
           } catch (e) {
@@ -1530,9 +1532,9 @@ function GradeEditor({ cid }: { cid: string }) {
         }}
       >
         <label>
-          Ученик
+          {t("students.student")}
           <select value={uid} required onChange={(e) => setUid(e.target.value)}>
-            <option value="">Выберите ученика</option>
+            <option value="">{t("tgrades.chooseStudent")}</option>
             {students.data?.map((s: Row) => (
               <option key={s.user_id} value={s.user_id}>
                 {s.name}
@@ -1541,22 +1543,22 @@ function GradeEditor({ cid }: { cid: string }) {
           </select>
         </label>
         <label>
-          Тип
+          {t("grades.type")}
           <select value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="course">Итог за курс</option>
-            <option value="lesson">Урок</option>
-            <option value="practice">Практика</option>
+            <option value="course">{t("grades.courseTotal")}</option>
+            <option value="lesson">{t("grades.kindLesson")}</option>
+            <option value="practice">{t("grades.kindPractice")}</option>
           </select>
         </label>
         {kind !== "course" && (
           <label>
-            Урок
+            {t("tgrades.lesson")}
             <select
               value={lid}
               required
               onChange={(e) => setLid(e.target.value)}
             >
-              <option value="">Выберите урок</option>
+              <option value="">{t("tgrades.chooseLesson")}</option>
               {course.data?.items.map((l: Row) => (
                 <option key={l.id} value={l.id}>
                   {l.title}
@@ -1566,7 +1568,7 @@ function GradeEditor({ cid }: { cid: string }) {
           </label>
         )}
         <label>
-          Оценка 0–100
+          {t("tgrades.score")}
           <input
             name="score"
             value={score}
@@ -1579,7 +1581,7 @@ function GradeEditor({ cid }: { cid: string }) {
           />
         </label>
         <label>
-          Комментарий
+          {t("grades.comment")}
           <textarea
             name="comment"
             value={comment}
@@ -1588,7 +1590,7 @@ function GradeEditor({ cid }: { cid: string }) {
           />
         </label>
         <button className="button" disabled={!uid}>
-          Сохранить / изменить оценку
+          {t("tgrades.save")}
         </button>
         <p role="status">{message}</p>
       </form>
@@ -1608,19 +1610,20 @@ function GradeEditor({ cid }: { cid: string }) {
   );
 }
 function Materials() {
+  const t = useT();
   const { data, error, reload } = useLoad("/staff/courses");
   const [chosen, setChosen] = useState("");
   return (
     <>
       <Heading
-        title="Материалы мастерской"
-        text="Управление своими курсами, модулями и уроками."
+        title={t("mat.title")}
+        text={t("mat.text")}
       />
       <State data={data} error={error} />
       <label>
-        Курс
+        {t("students.course")}
         <select value={chosen} onChange={(e) => setChosen(e.target.value)}>
-          <option value="">Новый курс</option>
+          <option value="">{t("mat.newCourse")}</option>
           {data?.map((c: Row) => (
             <option key={c.id} value={c.id}>
               {c.title}
@@ -1644,6 +1647,7 @@ function CourseEditor({
   course?: Row;
   onSave: () => void;
 }) {
+  const t = useT();
   const [message, setMessage] = useState("");
   return (
     <form
@@ -1658,19 +1662,19 @@ function CourseEditor({
             Object.fromEntries(f),
           );
           onSave();
-          setMessage("Сохранено");
+          setMessage(t("profile.saved"));
         } catch (e) {
           setMessage((e as Error).message);
         }
       }}
     >
-      <h2>{c ? "Параметры курса" : "Создать курс"}</h2>
+      <h2>{c ? t("mat.courseParams") : t("mat.createCourse")}</h2>
       <label>
-        Название
+        {t("mat.titleField")}
         <input name="title" required maxLength={200} defaultValue={c?.title} />
       </label>
       <label>
-        Адрес (латиница и дефисы)
+        {t("mat.slug")}
         <input
           name="slug"
           required
@@ -1679,7 +1683,7 @@ function CourseEditor({
         />
       </label>
       <label>
-        Описание
+        {t("mat.description")}
         <textarea
           name="description"
           maxLength={5000}
@@ -1687,19 +1691,19 @@ function CourseEditor({
         />
       </label>
       <label>
-        Публикация
+        {t("mat.publication")}
         <select name="status" defaultValue={c?.status || "draft"}>
-          <option value="draft">Черновик</option>
-          <option value="published">Опубликован</option>
+          <option value="draft">{t("mat.draft")}</option>
+          <option value="published">{t("mat.published")}</option>
         </select>
       </label>
-      <button className="button">Сохранить курс</button>
+      <button className="button">{t("mat.saveCourse")}</button>
       {c && (
         <button
           className="button danger"
           type="button"
           onClick={async () => {
-            if (!confirm("Удалить курс, уроки, прогресс и оценки?")) return;
+            if (!confirm(t("mat.confirmCourse"))) return;
             try {
               await api("/staff/courses/" + c.id, "DELETE");
               location.assign("/teacher");
@@ -1708,7 +1712,7 @@ function CourseEditor({
             }
           }}
         >
-          Удалить курс
+          {t("mat.deleteCourse")}
         </button>
       )}
       <p role="status">{message}</p>
@@ -1716,12 +1720,13 @@ function CourseEditor({
   );
 }
 function ContentEditor({ cid }: { cid: string }) {
+  const t = useT();
   const { data, error, reload } = useLoad("/courses/" + cid);
   const [message, setMessage] = useState(""),
     [editing, setEditing] = useState<Row | null>(null);
   return (
     <section className="panel spaced">
-      <h2>Модули и уроки</h2>
+      <h2>{t("mat.modulesLessons")}</h2>
       <State data={data} error={error} />
       {data?.modules.map((m: Row) => (
         <section className="module-editor" key={m.id}>
@@ -1742,11 +1747,11 @@ function ContentEditor({ cid }: { cid: string }) {
             }}
           >
             <label>
-              Название модуля
+              {t("mat.moduleName")}
               <input name="title" required defaultValue={m.title} />
             </label>
             <label>
-              Позиция
+              {t("mat.position")}
               <input
                 type="number"
                 name="position"
@@ -1755,12 +1760,12 @@ function ContentEditor({ cid }: { cid: string }) {
                 required
               />
             </label>
-            <button className="button secondary">Сохранить модуль</button>
+            <button className="button secondary">{t("mat.saveModule")}</button>
             <button
               type="button"
               className="button danger"
               onClick={async () => {
-                if (!confirm("Удалить модуль со всеми уроками?")) return;
+                if (!confirm(t("mat.confirmModule"))) return;
                 try {
                   await api("/staff/modules/" + m.id, "DELETE");
                   reload();
@@ -1769,7 +1774,7 @@ function ContentEditor({ cid }: { cid: string }) {
                 }
               }}
             >
-              Удалить
+              {t("mat.delete")}
             </button>
           </form>
           {data.items
@@ -1793,12 +1798,12 @@ function ContentEditor({ cid }: { cid: string }) {
                     }
                   }}
                 >
-                  Редактировать →
+                  {t("mat.edit")}
                 </button>
                 <button
                   className="text-button"
                   onClick={async () => {
-                    if (!confirm("Удалить урок, его прогресс и оценки?"))
+                    if (!confirm(t("mat.confirmLesson")))
                       return;
                     try {
                       await api("/staff/lessons/" + l.id, "DELETE");
@@ -1808,7 +1813,7 @@ function ContentEditor({ cid }: { cid: string }) {
                     }
                   }}
                 >
-                  Удалить
+                  {t("mat.delete")}
                 </button>
               </div>
             ))}
@@ -1827,7 +1832,7 @@ function ContentEditor({ cid }: { cid: string }) {
               })
             }
           >
-            Добавить урок
+            {t("mat.addLesson")}
           </button>
         </section>
       ))}
@@ -1849,16 +1854,16 @@ function ContentEditor({ cid }: { cid: string }) {
           }
         }}
       >
-        <h3>Новый модуль</h3>
+        <h3>{t("mat.newModule")}</h3>
         <label>
-          Название
+          {t("mat.titleField")}
           <input name="title" required />
         </label>
         <label>
-          Порядок
+          {t("mat.order")}
           <input type="number" name="position" min={1} required />
         </label>
-        <button className="button">Добавить модуль</button>
+        <button className="button">{t("mat.addModule")}</button>
       </form>
       {editing && (
         <LessonEditor
@@ -1881,6 +1886,7 @@ function LessonEditor({
   lesson: Row;
   onSave: () => void;
 }) {
+  const t = useT();
   const [message, setMessage] = useState("");
   return (
     <form
@@ -1909,14 +1915,14 @@ function LessonEditor({
         }
       }}
     >
-      <h3>{l.id ? "Редактирование" : "Новый урок"}</h3>
+      <h3>{l.id ? t("mat.editing") : t("mat.newLesson")}</h3>
       {[
-        ["title", "Название"],
-        ["summary", "Краткое описание"],
-        ["position", "Порядок"],
-        ["duration_minutes", "Длительность, минут"],
-        ["video_url", "Ссылка на видео YouTube или прямой HTML5-файл"],
-        ["video_duration", "Точная длительность видео, секунд"],
+        ["title", t("mat.titleField")],
+        ["summary", t("mat.summary")],
+        ["position", t("mat.order")],
+        ["duration_minutes", t("mat.duration")],
+        ["video_url", t("mat.videoUrl")],
+        ["video_duration", t("mat.videoDuration")],
       ].map(([key, label]) => (
         <label key={key}>
           {label}
@@ -1934,26 +1940,27 @@ function LessonEditor({
         </label>
       ))}
       <label>
-        Учебный текст
+        {t("mat.content")}
         <textarea name="content" rows={10} defaultValue={l.content} />
       </label>
       <label>
-        Практика
+        {t("lesson.practice")}
         <textarea name="practice" rows={3} defaultValue={l.practice} />
       </label>
       <p className="micro">
-        При замене видео прежний прогресс сбрасывается. YouTube: ссылка на одно
-        видео (watch, youtu.be или embed), плейлисты и Shorts не принимаются.
+        {t("mat.videoHint")}
       </p>
-      <button className="button">Сохранить урок</button>
+      <button className="button">{t("mat.saveLesson")}</button>
       <button className="button secondary" type="button" onClick={onSave}>
-        Закрыть
+        {t("mat.close")}
       </button>
       <p role="status">{message}</p>
     </form>
   );
 }
 function Admin() {
+  const t = useT();
+  const { locale } = useLang();
   const { data, error, reload } = useLoad("/admin/users");
   const [role, setRole] = useState<"student" | "teacher">("student");
   const [saveError, setSaveError] = useState("");
@@ -1963,49 +1970,49 @@ function Admin() {
 
   return (
     <>
-      <Heading title="Пользователи" />
-      <div className="account-tabs" role="group" aria-label="Тип аккаунта">
-        <button className="account-button" type="button" aria-pressed={role === "student"} onClick={() => setRole("student")}>Студенты</button>
-        <button className="account-button" type="button" aria-pressed={role === "teacher"} onClick={() => setRole("teacher")}>Преподаватели</button>
+      <Heading title={t("admin.title")} />
+      <div className="account-tabs" role="group" aria-label={t("admin.accountType")}>
+        <button className="account-button" type="button" aria-pressed={role === "student"} onClick={() => setRole("student")}>{t("admin.students")}</button>
+        <button className="account-button" type="button" aria-pressed={role === "teacher"} onClick={() => setRole("teacher")}>{t("admin.teachers")}</button>
       </div>
       <State data={data} error={error} />
       {saveError && <p role="alert">{saveError}</p>}
       {issued && (
         <div className="notice account-reset-notice" role="status">
-          <p>Передайте код <strong><code>{issued.code}</code></strong> владельцу аккаунта <strong>{issued.accountId}</strong>.</p>
-          <p>Действует до {new Date(issued.expiresAt).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}.</p>
-          <button className="account-button" type="button" onClick={() => setIssued(null)}>Скрыть код</button>
+          <p>{t("admin.giveCode", { code: issued.code, id: issued.accountId })}</p>
+          <p>{t("admin.validUntil", { time: new Date(issued.expiresAt).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" }) })}</p>
+          <button className="account-button" type="button" onClick={() => setIssued(null)}>{t("admin.hideCode")}</button>
         </div>
       )}
-      {accounts?.length === 0 && <p>В этом разделе пока нет аккаунтов.</p>}
+      {accounts?.length === 0 && <p>{t("admin.empty")}</p>}
       {!!accounts?.length && (
         <div className="panel account-table">
-          <table aria-label={role === "student" ? "Студенты" : "Преподаватели"}>
-            <thead><tr><th>ID</th><th>Имя</th><th>Email</th><th>Пароль</th><th>Роль</th><th>Сброс пароля</th></tr></thead>
+          <table aria-label={role === "student" ? t("admin.students") : t("admin.teachers")}>
+            <thead><tr><th>ID</th><th>{t("auth.name")}</th><th>Email</th><th>{t("admin.password")}</th><th>{t("admin.role")}</th><th>{t("admin.reset")}</th></tr></thead>
             <tbody>
               {accounts.map((u: Row) => (
                 <tr key={u.id}>
                   <td>{u.account_id}</td>
                   <td>{u.display_name}</td>
                   <td>{u.email}</td>
-                  <td>{u.has_password ? "Установлен" : "Не установлен"}</td>
+                  <td>{u.has_password ? t("admin.hasPassword") : t("admin.noPassword")}</td>
                   <td>
-                    <select aria-label={`Роль ${u.email}`} value={u.role} onChange={(event) => {
+                    <select aria-label={t("admin.roleOf", { email: u.email })} value={u.role} onChange={(event) => {
                       setSaveError("");
                       api(`/admin/users/${u.id}/role`, "PUT", { role: event.target.value })
                         .then(reload)
                         .catch((err) => setSaveError(err.message));
                     }}>
-                      <option value="student">Студент</option>
-                      <option value="teacher">Преподаватель</option>
-                      <option value="admin">Администратор</option>
+                      <option value="student">{t("admin.roleStudent")}</option>
+                      <option value="teacher">{t("admin.roleTeacher")}</option>
+                      <option value="admin">{t("admin.roleAdmin")}</option>
                     </select>
                   </td>
                   <td>
                     <button
                       className="account-button"
                       type="button"
-                      aria-label={`Выдать код сброса для ${u.display_name}, ${u.email}`}
+                      aria-label={t("admin.issueFor", { name: u.display_name, email: u.email })}
                       disabled={issuing}
                       onClick={async () => {
                         setIssuing(true);
@@ -2021,7 +2028,7 @@ function Admin() {
                         }
                       }}
                     >
-                      Выдать код
+                      {t("admin.issue")}
                     </button>
                   </td>
                 </tr>
@@ -2043,6 +2050,7 @@ createRoot(document.getElementById("root")!).render(
 
 
 function CourseQuiz({ courseId }: { courseId: number }) {
+  const { t, locale } = useLang();
   const { data: q, error, reload } = useLoad(`/courses/${courseId}/quiz`);
   const [answers, setAnswers] = useState<Record<number, number>>({});
   const [opened, setOpened] = useState(false);
@@ -2050,19 +2058,19 @@ function CourseQuiz({ courseId }: { courseId: number }) {
   const [message, setMessage] = useState("");
   const [result, setResult] = useState<Row | null>(null);
   return <section className="panel quiz-panel">
-    <h2>Итоговый квиз</h2>
-    <p>По всем темам курса · один правильный ответ на вопрос</p>
+    <h2>{t("quiz.title")}</h2>
+    <p>{t("quiz.text")}</p>
     {error && <p role="alert">{error}</p>}
-    {!q && !error && <p>Загрузка квиза…</p>}
+    {!q && !error && <p>{t("quiz.loading")}</p>}
     {q && <>
-      {!q.unlocked && <p role="status">🔒 Завершите все уроки курса, чтобы открыть квиз.</p>}
-      {q.unlocked && !q.ready && <p>Вопросы ещё не подготовлены для всех уроков.</p>}
+      {!q.unlocked && <p role="status">{t("quiz.locked")}</p>}
+      {q.unlocked && !q.ready && <p>{t("quiz.notReady")}</p>}
       <button disabled={!q.unlocked || !q.ready} onClick={() => setOpened(!opened)}>
-        {opened ? "Скрыть квиз" : q.staff ? "Просмотреть вопросы и ответы" : "Открыть квиз"}
+        {opened ? t("quiz.hide") : q.staff ? t("quiz.view") : t("quiz.open")}
       </button>
       {opened && q.unlocked && q.ready && <>
         {q.staff ? <div className="quiz-table-wrap"><table className="quiz-table">
-          <thead><tr><th>Тема / вопрос</th><th>Варианты ответов</th><th>Правильный ответ</th></tr></thead>
+          <thead><tr><th>{t("quiz.topicQuestion")}</th><th>{t("quiz.options")}</th><th>{t("quiz.correct")}</th></tr></thead>
           <tbody>{q.questions.map((item: Row, i: number) => <tr key={item.id}>
             <td><strong>{i + 1}. {item.topic}</strong><p>{item.prompt}</p></td>
             <td>{item.options.map((text: string, index: number) => <p key={index}>{index + 1}. {text}</p>)}</td>
@@ -2082,13 +2090,13 @@ function CourseQuiz({ courseId }: { courseId: number }) {
               <span>{text}</span>
             </label>)}
           </fieldset>)}
-          <button disabled={busy}>{busy ? "Проверяем…" : "Отправить ответы"}</button>
+          <button disabled={busy}>{busy ? t("quiz.checking") : t("quiz.submit")}</button>
         </form>}
       </>}
       {message && <p role="alert">{message}</p>}
-      {result && <p role="status">Результат: {result.correct} из {result.total} ({result.percent}%). Попытка сохранена.</p>}
-      {!q.staff && q.attempts.length > 0 && <><h3>Мои попытки</h3><ul>{q.attempts.map((a: Row) =>
-        <li key={a.id}>{new Date(a.created_at).toLocaleString("ru-RU")}: {a.correct} из {a.total} — {a.percent}%</li>)}</ul></>}
+      {result && <p role="status">{t("quiz.result", { correct: result.correct, total: result.total, percent: result.percent })}</p>}
+      {!q.staff && q.attempts.length > 0 && <><h3>{t("quiz.attempts")}</h3><ul>{q.attempts.map((a: Row) =>
+        <li key={a.id}>{new Date(a.created_at).toLocaleString(locale)}: {t("quiz.attempt", { correct: a.correct, total: a.total, percent: a.percent })}</li>)}</ul></>}
     </>}
   </section>;
 }
